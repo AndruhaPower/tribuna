@@ -238,7 +238,8 @@ let app: Target = .target(
         ],
     ]) { $1 }),
     sources: ["Tribuna/Sources/**"],
-    resources: ["Tribuna/Resources/**"],
+    // Settings.bundle — «Настройки → Tribuna → Лицензии» (D47), пересобирается ./licenses; папкой, чтобы не разложился на файлы.
+    resources: ["Tribuna/Resources/**", .folderReference(path: "Tribuna/Settings.bundle")],
     entitlements: isStoreBuild ? .dictionary(appEntitlements) : nil,
     dependencies: appDependencies,
     settings: isStoreBuild ? storeSettings : settings
