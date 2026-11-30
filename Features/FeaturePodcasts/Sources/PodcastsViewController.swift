@@ -27,7 +27,7 @@ final class PodcastsViewController: UIViewController {
         var podcasts: [String: PodcastRow] = [:]
         var lastItem: Item?
         var status: StatusMessage?
-        /// Статус — приглашение войти: кнопка «Войти» вместо «Повторить».
+        /// Статус — приглашение войти: кнопка «Создать профиль» вместо «Повторить».
         var signsIn = false
 
         /// Содержимое элемента для сравнения со старым; nil — элемента не было.
@@ -175,7 +175,7 @@ final class PodcastsViewController: UIViewController {
         let statusCell = UICollectionView.CellRegistration<StatusCell, Item> { [weak self] cell, _, _ in
             let status = self?.payload.status
             let signsIn = self?.payload.signsIn ?? false
-            cell.configure(message: status?.message, showsRetry: status?.showsRetry ?? false, buttonTitle: signsIn ? "Войти" : "Повторить")
+            cell.configure(message: status?.message, showsRetry: status?.showsRetry ?? false, buttonTitle: signsIn ? "Создать профиль" : "Повторить")
             cell.onRetry = { signsIn ? self?.viewModel.didTapSignIn() : self?.viewModel.didTapRetry() }
         }
 

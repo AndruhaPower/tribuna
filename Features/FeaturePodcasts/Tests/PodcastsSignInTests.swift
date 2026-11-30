@@ -71,12 +71,12 @@ extension PodcastsViewModelTests {
         await appear(setup.viewModel)
 
         setup.viewModel.didSelectSegment(.subscriptions)
-        #expect(setup.viewModel.state.content == .signIn(title: "Войдите, чтобы подписываться"))
+        #expect(setup.viewModel.state.content == .signIn(title: "Создайте профиль, чтобы подписываться"))
         setup.viewModel.didTapSignIn()
         #expect(setup.signIn.reasons == [.subscription])
 
         setup.viewModel.didSelectSegment(.downloads)
-        #expect(setup.viewModel.state.content == .signIn(title: "Войдите, чтобы скачивать"))
+        #expect(setup.viewModel.state.content == .signIn(title: "Создайте профиль, чтобы скачивать"))
         setup.viewModel.didTapSignIn()
         #expect(setup.signIn.reasons == [.subscription, .download])
 
