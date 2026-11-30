@@ -4,7 +4,7 @@ import Foundation
 
 /// Карточка профиля: «Алексей», где хранится, буква в кружке. Без имени — «Болельщик», «Б».
 struct AccountCard: Equatable {
-    static let storage = "Хранится на этом iPhone"
+    static let storage = "Хранится на этом устройстве"
 
     let name: String
     let initial: String
@@ -22,7 +22,7 @@ struct AccountCard: Equatable {
 }
 
 enum ProfileTexts {
-    static let deleteConfirm = "Удалить профиль? Закладки, подписки, загрузки и история прослушивания удалятся — и на других iPhone с вашим iCloud"
+    static let deleteConfirm = "Удалить профиль? Закладки, подписки, загрузки и история прослушивания удалятся — и на других устройствах с вашим iCloud"
 }
 
 /// Готовое к показу состояние Профиля.

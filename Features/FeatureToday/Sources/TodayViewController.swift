@@ -243,7 +243,7 @@ final class TodayViewController: UIViewController {
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         let layout = UICollectionViewCompositionalLayout { [weak self] index, environment in
             guard let section = self?.dataSource.sectionIdentifier(for: index) else { return nil }
-            return Self.layoutSection(section, environment: environment)
+            return Self.layoutSection(section, environment: environment).inColumn(environment)
         }
         layout.register(CompetitionCardBackground.self, forDecorationViewOfKind: CompetitionCardBackground.kind)
         return layout

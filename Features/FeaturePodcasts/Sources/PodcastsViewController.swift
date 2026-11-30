@@ -202,7 +202,7 @@ final class PodcastsViewController: UIViewController {
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] index, environment in
             guard let self, let section = dataSource.sectionIdentifier(for: index) else { return nil }
-            return layoutSection(section, environment: environment)
+            return layoutSection(section, environment: environment).inColumn(environment)
         }
     }
 
@@ -227,7 +227,9 @@ final class PodcastsViewController: UIViewController {
     /// Размеры — замер макета «Подкасты» (390 pt): поля 20 pt.
     private func layoutSection(_ section: Section, environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
         let inset: CGFloat = 20
-        let width = environment.container.effectiveContentSize.width
+        // Ширина колонки: на iPad плитки делят её, а не весь экран (D45).
+        let screen = environment.container.effectiveContentSize.width
+        let width = screen - 2 * Layout.columnMargin(forWidth: screen)
         switch section {
         case .header:
             return Self.list(.absolute(PodcastsHeaderCell.height))

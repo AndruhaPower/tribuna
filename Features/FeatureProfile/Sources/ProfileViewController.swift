@@ -51,9 +51,11 @@ final class ProfileViewController: UIViewController {
         }
         let safe = UIView()
         scroll.addSubview(safe)
+        // На iPad — колонкой по центру (D45); прокрутка — только по вертикали.
+        scroll.contentLayoutGuide.snp.makeConstraints { $0.width.equalTo(scroll.frameLayoutGuide) }
         safe.snp.makeConstraints {
-            $0.edges.equalTo(scroll.contentLayoutGuide)
-            $0.width.equalTo(scroll.frameLayoutGuide)
+            $0.top.bottom.equalTo(scroll.contentLayoutGuide)
+            Layout.column($0, in: scroll.frameLayoutGuide)
         }
         let accountCard = makeAccountCard()
         setUpMotivationCard()

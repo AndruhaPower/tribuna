@@ -21,7 +21,7 @@ struct SignInState: Equatable {
 }
 
 enum SignInTexts {
-    static let benefits = ["Закладки и напоминания о матчах", "Подписки и новые выпуски", "Закладки и подписки на всех ваших iPhone через iCloud"]
+    static let benefits = ["Закладки и напоминания о матчах", "Подписки и новые выпуски", "Закладки и подписки на всех ваших устройствах через iCloud"]
 
     /// Строка мотивации по поводу; у Профиля — нет.
     static func reason(_ reason: SignInReason) -> String? {

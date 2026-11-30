@@ -101,7 +101,7 @@ struct ProfileTests {
     }
 
     @Test func deleteAccountSucceeds() async {
-        #expect(ProfileTexts.deleteConfirm == "Удалить профиль? Закладки, подписки, загрузки и история прослушивания удалятся — и на других iPhone с вашим iCloud")
+        #expect(ProfileTexts.deleteConfirm == "Удалить профиль? Закладки, подписки, загрузки и история прослушивания удалятся — и на других устройствах с вашим iCloud")
         let viewModel = makeViewModel()
         let error = await viewModel.didConfirmDelete()
         #expect(error == nil)

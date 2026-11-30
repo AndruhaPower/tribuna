@@ -41,7 +41,7 @@ final class MainTabBarController: UIViewController {
         tabBar.onSelect = { [weak self] in self?.select($0) }
         view.addSubview(miniPlayer)
         miniPlayer.snp.makeConstraints {
-            $0.leading.trailing.equalToSuperview().inset(Self.miniPlayerGap)
+            Layout.column($0, in: view, inset: Self.miniPlayerGap)
             $0.bottom.equalTo(tabBar.snp.top).offset(-Self.miniPlayerGap)
         }
         select(0)

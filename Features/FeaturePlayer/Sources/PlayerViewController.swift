@@ -39,7 +39,9 @@ final class PlayerViewController: UIViewController {
     init(viewModel: PlayerViewModel) {
         self.viewModel = viewModel
         super.init(nibName: nil, bundle: nil)
-        modalPresentationStyle = .pageSheet
+        modalPresentationStyle = Layout.sheetStyle
+        // iPad: форма под пропорции макета (обложка-квадрат и кнопки под ней), D45.
+        if Layout.isPad { preferredContentSize = CGSize(width: 540, height: 860) }
         sheetPresentationController?.detents = [.large()]
         sheetPresentationController?.prefersGrabberVisible = true
     }

@@ -170,6 +170,7 @@ final class MatchViewController: UIViewController {
         guard presentedViewController == nil else { return }
         let navigation = UINavigationController(rootViewController: NearbyViewController(viewModel: NearbyViewModel(),
                                                                                           openSettings: output.openSettings))
+        navigation.modalPresentationStyle = Layout.sheetStyle
         navigation.sheetPresentationController?.detents = [.medium(), .large()]
         present(navigation, animated: true)
     }
@@ -284,9 +285,9 @@ final class MatchViewController: UIViewController {
     }
 
     private func makeLayout() -> UICollectionViewCompositionalLayout {
-        UICollectionViewCompositionalLayout { [weak self] index, _ in
+        UICollectionViewCompositionalLayout { [weak self] index, environment in
             guard let section = self?.dataSource.sectionIdentifier(for: index) else { return nil }
-            return Self.layoutSection(section)
+            return Self.layoutSection(section).inColumn(environment)
         }
     }
 

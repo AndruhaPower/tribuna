@@ -198,7 +198,7 @@ let appDependencies: [TargetDependency] = [.target(name: "CoreUI"), .target(name
 
 let app: Target = .target(
     name: "Tribuna",
-    destinations: [.iPhone],
+    destinations: [.iPhone, .iPad],
     product: .app,
     bundleId: bundleId,
     deploymentTargets: deployment,
@@ -220,8 +220,12 @@ let app: Target = .target(
         // «Где посмотреть рядом» в карточке матча (D44): только при использовании и приблизительно — для поиска баров хватает.
         "NSLocationWhenInUseUsageDescription": "Чтобы показать спорт-бары рядом, где можно посмотреть матч",
         "NSLocationDefaultAccuracyReduced": true,
-        // Макеты только портретные.
+        // iPhone — только портрет (макеты); iPad — все ориентации, вёрстка колонкой (D45).
         "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
+        "UISupportedInterfaceOrientations~ipad": [
+            "UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown",
+            "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
+        ],
         "UIApplicationSceneManifest": [
             "UIApplicationSupportsMultipleScenes": false,
             "UISceneConfigurations": [
@@ -242,7 +246,7 @@ let app: Target = .target(
 /// Расширение пушей Mindbox: картинки и кнопки в уведомлении, отметка доставки (D36).
 let notificationService: Target = .target(
     name: "TribunaNotificationService",
-    destinations: [.iPhone],
+    destinations: [.iPhone, .iPad],
     product: .appExtension,
     bundleId: "\(bundleId).NotificationService",
     deploymentTargets: deployment,

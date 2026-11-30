@@ -73,7 +73,7 @@ final class MotivationViewController: UIViewController {
     }
 }
 
-/// Шаг «Создать профиль»: имя (необязательно) и «Создать». Профиль хранится только на этом iPhone (D44).
+/// Шаг «Создать профиль»: имя (необязательно) и «Создать». Профиль хранится только на этом устройстве (D44).
 final class FormViewController: UIViewController, UITextFieldDelegate {
     private let model: SignInModel
     private let field = FormField(placeholder: "Имя")
@@ -93,7 +93,7 @@ final class FormViewController: UIViewController, UITextFieldDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Palette.background
-        let stack = UIStackView(arrangedSubviews: [screenTitle("Создать профиль"), subtitle("Профиль хранится только на этом iPhone")])
+        let stack = UIStackView(arrangedSubviews: [screenTitle("Создать профиль"), subtitle("Профиль хранится только на этом устройстве")])
         stack.axis = .vertical
         stack.spacing = 12
         stack.setCustomSpacing(24, after: stack.arrangedSubviews.last!)
