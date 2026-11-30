@@ -44,6 +44,20 @@ struct LocalAccountTests {
         #expect(account.state == .signedIn(UserProfile(id: "id1", name: nil)))
     }
 
+    #if FEATURE_PROFILE2
+    /// Смена имени (1.2): тот же id, имя переживает перезапуск; без профиля — ничего.
+    @Test func renameKeepsIDAndPersists() async throws {
+        let storage = MemoryStorage()
+        let account = make(storage)
+        try await account.updateName("Пётр")
+        #expect(account.state == .signedOut)
+        try await account.createProfile(name: "Алексей")
+        try await account.updateName(" Пётр ")
+        #expect(account.state == .signedIn(UserProfile(id: "id1", name: "Пётр")))
+        #expect(make(storage).state == .signedIn(UserProfile(id: "id1", name: "Пётр")))
+    }
+    #endif
+
     @Test func deleteClearsKeychainAndCloud() async throws {
         let storage = MemoryStorage()
         let cloud = FakeCloud()

@@ -105,6 +105,15 @@ public final class LocalAccount: Account {
         subject.send(state)
     }
 
+    #if FEATURE_PROFILE2
+    /// Смена имени (1.2, D41): тот же профиль, новое имя; пустое — без имени («Болельщик»).
+    public func updateName(_ name: String) async throws {
+        guard case let .signedIn(user) = state else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        try save(UserProfile(id: user.id, name: trimmed.isEmpty ? nil : trimmed))
+    }
+    #endif
+
     private static func read(_ storage: ProfileStorage) -> AccountState {
         do {
             guard let data = try storage.read() else { return .signedOut }
@@ -115,3 +124,7 @@ public final class LocalAccount: Account {
         }
     }
 }
+
+#if FEATURE_PROFILE2
+extension LocalAccount: AccountRenaming {}
+#endif

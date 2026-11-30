@@ -71,11 +71,31 @@ struct ProfileTests {
     let avatars = FakeAvatarStore()
     let log = Box<[String]>([])
 
+    #if FEATURE_PROFILE2
+    let settings = FakeProfileSettings()
+    let notificationsGranted = Box(true)
+
+    var dependencies: FeatureProfile.Dependencies {
+        .init(account: account, bookmarks: bookmarks, subscriptions: subscriptions, downloads: downloads, avatars: avatars,
+              settings: settings, competitions: FakeCompetitions(), renaming: account)
+    }
+
+    var output: FeatureProfile.Output {
+        .init(requestNotifications: { [notificationsGranted] in notificationsGranted.value }, openSettings: {})
+    }
+    #else
+    var dependencies: FeatureProfile.Dependencies {
+        .init(account: account, bookmarks: bookmarks, subscriptions: subscriptions, downloads: downloads, avatars: avatars)
+    }
+    #endif
+
     func makeViewModel() -> ProfileViewModel {
         account.log = { [log] in log.value.append($0) }
-        return ProfileViewModel(
-            dependencies: .init(account: account, bookmarks: bookmarks, subscriptions: subscriptions, downloads: downloads, avatars: avatars)
-        )
+        #if FEATURE_PROFILE2
+        return ProfileViewModel(dependencies: dependencies, output: output)
+        #else
+        return ProfileViewModel(dependencies: dependencies)
+        #endif
     }
 
     @Test func signedOutShowsMotivationOnly() {
