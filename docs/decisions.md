@@ -356,6 +356,14 @@ xcodebuild test -workspace Tribuna.xcworkspace -scheme CoreRepositories -destina
 - **«Подкасты»**: «Войдите, чтобы…» / «Войти» → «Создайте профиль, чтобы…» / «Создать профиль» — входа нет, а ревьюер читает «no sign-in».
 - **Осталось вручную**: заполнить и опубликовать политику конфиденциальности, снять скриншоты. Остальные замечания приёмки (сторонний бренд в истории git, письма радиостанций, лицензии, `feature/profile-v2` против D44) — отдельно.
 
+### D47. Исправления по приёмке 2026-11-30 — 2026-11-30
+По прогону скилла camouflage-app-acceptance, по просьбе пользователя «правим всё что можно».
+- **Сторонний бренд (п. 10)**: название убрано из D37 и из `20261125150000_catalog_cleanup.sql`. Запись в `tribuna_db` уже удалена (проверено: 0 строк), seed её не создаёт — миграция стала пустой (`select 1`), версия оставлена, чтобы история миграций совпадала с базой. **Остаётся**: старые коммиты на `origin` — переписать историю (необратимо, force-push) или заливать в общий репозиторий одним squash-коммитом; решение за пользователем.
+- **Keychain (п. 3)**: `com.tribuna.app.shared` — только при `mindbox`, вместе с расширением пушей. Группа приложения остаётся первой — группой записи по умолчанию, профиль (D44) на месте.
+- **Лицензии (п. 11)**: `Tribuna/Settings.bundle` — «Настройки → Tribuna → Лицензии»: пакеты, которые линкуются (SnapKit, supabase-swift, swift-http-types с NOTICE, swift-concurrency-extras, swift-clocks, xctest-dynamic-overlay), шрифт Unbounded, иконки Lucide. Генератор — `./licenses` (из `Tuist/.build/checkouts`); после смены зависимостей — `./generate && ./licenses`. В `Project.swift` бандл подключён `.folderReference`, иначе глоб `Resources/**` разложил бы его на файлы. swift-crypto и swift-asn1 нужны только Auth — в сборку не входят.
+- **1.2 (п. 2)**: `main` влит в `feature/profile-v2` (merge, без rebase — ветка уже на `origin`). Смена имени — `LocalAccount.updateName` под флагом; у `FeatureProfile.Output` под флагом остались уведомления и «Настройки». Ветка локально впереди `origin`, не запушена.
+- **Мелочи**: README под D44, удалён неиспользуемый `PlaceholderViewController`, два лишних `nonisolated(unsafe)` в `ProfilePhoto`.
+
 ## Грабли
 
 - **«swap-monorepo» в окружении** — это название сессии в приложении, а не репозиторий. Репозиторий проекта — только `AndruhaPower/tribuna`.
