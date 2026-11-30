@@ -16,9 +16,8 @@ final class ProfileViewController: UIViewController {
     private let avatarButton = UIButton(type: .custom)
     private lazy var photoSource = PhotoSource(host: self) { [weak self] in self?.didPick($0) }
     private let nameLabel = UILabel()
-    private let emailLabel = UILabel()
-    private let signOutButton = WidePillButton("Выйти", style: .outline, height: 34, font: Typography.text(14, .semibold))
-    private let deleteButton = textButton("Удалить аккаунт", color: Palette.destructive)
+    private let storageLabel = UILabel()
+    private let deleteButton = textButton("Удалить профиль", color: Palette.destructive)
     private let bookmarksTile = CounterTile(title: "Мои закладки")
     private let subscriptionsTile = CounterTile(title: "Мои подписки")
     private let wifiSwitch = UISwitch()
@@ -57,9 +56,11 @@ final class ProfileViewController: UIViewController {
         }
         let safe = UIView()
         scroll.addSubview(safe)
+        // На iPad — колонкой по центру (D45); прокрутка — только по вертикали.
+        scroll.contentLayoutGuide.snp.makeConstraints { $0.width.equalTo(scroll.frameLayoutGuide) }
         safe.snp.makeConstraints {
-            $0.edges.equalTo(scroll.contentLayoutGuide)
-            $0.width.equalTo(scroll.frameLayoutGuide)
+            $0.top.bottom.equalTo(scroll.contentLayoutGuide)
+            Layout.column($0, in: scroll.frameLayoutGuide)
         }
         let accountCard = makeAccountCard()
         setUpMotivationCard()
@@ -303,7 +304,7 @@ final class ProfileViewController: UIViewController {
         present(alert, animated: true)
     }
 
-    /// Нажатие на имя: смена имени (`user_metadata.full_name`).
+    /// Нажатие на имя: смена имени локального профиля (D44).
     @objc private func editName() {
         guard viewModel.canRename, presentedViewController == nil else { return }
         let alert = UIAlertController(title: "Как вас зовут?", message: nil, preferredStyle: .alert)
@@ -335,7 +336,7 @@ final class ProfileViewController: UIViewController {
         return label
     }
 
-    /// Карточка аккаунта (замер макета): высота 79, кружок 52 с полем 16, имя SF 18 semibold, почта SF 14, «Выйти» 34 pt.
+    /// Карточка профиля (замер макета): высота 79, кружок 52 с полем 16, имя SF 18 semibold, «Хранится на этом iPhone» SF 14.
     private func makeAccountCard() -> UIView {
         let card = UIView()
         card.backgroundColor = Palette.surface
@@ -356,11 +357,11 @@ final class ProfileViewController: UIViewController {
         avatarButton.addAction(UIAction { [weak self] _ in self?.showPhotoMenu() }, for: .touchUpInside)
         nameLabel.font = Typography.text(18, .semibold)
         nameLabel.textColor = Palette.textPrimary
-        emailLabel.font = Typography.text(14)
-        emailLabel.textColor = Palette.textSecondary
-        [nameLabel, emailLabel].forEach { $0.lineBreakMode = .byTruncatingTail }
-        signOutButton.addAction(UIAction { [weak self] _ in self?.confirmSignOut() }, for: .touchUpInside)
-        [avatar, nameLabel, emailLabel, signOutButton].forEach(card.addSubview)
+        storageLabel.font = Typography.text(14)
+        storageLabel.textColor = Palette.textSecondary
+        storageLabel.text = AccountCard.storage
+        [nameLabel, storageLabel].forEach { $0.lineBreakMode = .byTruncatingTail }
+        [avatar, nameLabel, storageLabel].forEach(card.addSubview)
         [avatarLabel, avatarImage, avatarButton].forEach(avatar.addSubview)
         avatarImage.snp.makeConstraints { $0.edges.equalToSuperview() }
         avatarButton.snp.makeConstraints { $0.edges.equalToSuperview() }
@@ -372,21 +373,16 @@ final class ProfileViewController: UIViewController {
         avatarLabel.snp.makeConstraints { $0.center.equalToSuperview() }
         nameLabel.snp.makeConstraints {
             $0.leading.equalTo(avatar.snp.trailing).offset(14.5)
-            $0.trailing.lessThanOrEqualTo(signOutButton.snp.leading).offset(-10)
+            $0.trailing.lessThanOrEqualToSuperview().inset(16)
             $0.firstBaseline.equalTo(card.snp.top).offset(36.25)
         }
-        emailLabel.snp.makeConstraints {
+        storageLabel.snp.makeConstraints {
             $0.leading.equalTo(nameLabel)
-            $0.trailing.lessThanOrEqualTo(signOutButton.snp.leading).offset(-10)
+            $0.trailing.lessThanOrEqualToSuperview().inset(16)
             $0.firstBaseline.equalTo(card.snp.top).offset(54.75)
         }
-        signOutButton.snp.makeConstraints {
-            $0.trailing.equalToSuperview().inset(16)
-            $0.centerY.equalToSuperview()
-        }
-        signOutButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         #if FEATURE_PROFILE2
-        // Имя меняется нажатием на имя; кружок — фото профиля (D43), «Выйти» — своя кнопка.
+        // Имя меняется нажатием на имя; кружок — фото профиля (D43).
         nameLabel.isUserInteractionEnabled = true
         nameLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(editName)))
         nameLabel.accessibilityTraits = .button
@@ -395,15 +391,13 @@ final class ProfileViewController: UIViewController {
         return card
     }
 
-    /// Без входа: три пункта пользы и «Создать профиль» / «У меня есть профиль» — открывают лист на своём шаге.
+    /// Без профиля: три пункта пользы и «Создать профиль» — лист сразу на шаге имени.
     private func setUpMotivationCard() {
         motivationCard.backgroundColor = Palette.surface
         motivationCard.layer.cornerRadius = 18
         let create = WidePillButton("Создать профиль", style: .accent)
-        create.addAction(UIAction { [weak self] _ in self?.openSignIn(.signUp) }, for: .touchUpInside)
-        let signIn = WidePillButton("У меня есть профиль", style: .outline)
-        signIn.addAction(UIAction { [weak self] _ in self?.openSignIn(.signIn) }, for: .touchUpInside)
-        let stack = UIStackView(arrangedSubviews: [benefitsView(), create, signIn])
+        create.addAction(UIAction { [weak self] _ in self?.openSignIn(.create) }, for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [benefitsView(), create])
         stack.axis = .vertical
         stack.spacing = 12
         stack.setCustomSpacing(24, after: stack.arrangedSubviews[0])
@@ -427,9 +421,7 @@ final class ProfileViewController: UIViewController {
             avatarImage.image = state.avatar.flatMap(UIImage.init(data:))
             avatarLabel.isHidden = avatarImage.image != nil
             nameLabel.text = card.name
-            emailLabel.text = card.email
         }
-        signOutButton.isEnabled = !state.isBusy
         avatarButton.isEnabled = !state.isBusy
         deleteButton.isEnabled = !state.isBusy
         bookmarksTile.value = state.bookmarks
@@ -492,16 +484,6 @@ final class ProfileViewController: UIViewController {
         present(alert, animated: true)
     }
 
-    private func confirmSignOut() {
-        let alert = UIAlertController(title: ProfileTexts.signOutConfirm, message: nil, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Выйти", style: .destructive) { [weak self] _ in
-            guard let self else { return }
-            Task { await self.viewModel.didConfirmSignOut() }
-        })
-        present(alert, animated: true)
-    }
-
     private func confirmDelete() {
         let alert = UIAlertController(title: ProfileTexts.deleteConfirm, message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
@@ -509,7 +491,7 @@ final class ProfileViewController: UIViewController {
             guard let self else { return }
             Task {
                 guard let message = await self.viewModel.didConfirmDelete() else { return }
-                let error = UIAlertController(title: "Не удалось удалить аккаунт", message: message, preferredStyle: .alert)
+                let error = UIAlertController(title: "Не удалось удалить профиль", message: message, preferredStyle: .alert)
                 error.addAction(UIAlertAction(title: "OK", style: .cancel))
                 self.present(error, animated: true)
             }

@@ -11,7 +11,7 @@ final class SignInCoordinator: UINavigationController, UINavigationControllerDel
     init(model: SignInModel, completion: @escaping @MainActor (Bool) -> Void) {
         self.model = model
         super.init(nibName: nil, bundle: nil)
-        modalPresentationStyle = .pageSheet
+        modalPresentationStyle = Layout.sheetStyle
         presentationController?.delegate = self
         model.onFinish = { [weak self] signedIn in
             guard let self, presentingViewController != nil else { return completion(signedIn) }
@@ -57,7 +57,7 @@ final class SignInCoordinator: UINavigationController, UINavigationControllerDel
     }
 
     private func screen(_ step: SignInStep) -> UIViewController {
-        let controller: UIViewController = step == .motivation ? MotivationViewController(model: model) : FormViewController(model: model, step: step)
+        let controller: UIViewController = step == .motivation ? MotivationViewController(model: model) : FormViewController(model: model)
         controller.navigationItem.backButtonDisplayMode = .minimal
         // На мотивации есть «Не сейчас»; на остальных шагах — «Закрыть» (и для VoiceOver, где жест вниз неочевиден).
         if step != .motivation {

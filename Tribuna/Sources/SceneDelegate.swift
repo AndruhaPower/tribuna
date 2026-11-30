@@ -138,15 +138,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private func makeProfile() -> UIViewController {
-        let (bookmarks, subscriptions, progress) = (dependencies.bookmarks, dependencies.subscriptions, dependencies.progress)
         #if FEATURE_PROFILE2
-        return FeatureProfile.make(
-            dependencies: .init(account: dependencies.account, bookmarks: bookmarks, subscriptions: subscriptions, downloads: dependencies.downloads,
-                                avatars: dependencies.avatars, settings: AppDependencies.profileSettings,
+        FeatureProfile.make(
+            dependencies: .init(account: dependencies.account, bookmarks: dependencies.bookmarks, subscriptions: dependencies.subscriptions,
+                                downloads: dependencies.downloads, avatars: dependencies.avatars, settings: AppDependencies.profileSettings,
                                 competitions: Services.competitions(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey),
                                 renaming: dependencies.account as? AccountRenaming),
             output: .init(
-                flushUserData: { await Services.flushUserData(bookmarks: bookmarks, subscriptions: subscriptions, progress: progress) },
                 requestNotifications: { (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false },
                 openSettings: {
                     guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
@@ -155,10 +153,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             )
         )
         #else
-        return FeatureProfile.make(
-            dependencies: .init(account: dependencies.account, bookmarks: bookmarks, subscriptions: subscriptions, downloads: dependencies.downloads,
-                                avatars: dependencies.avatars),
-            output: .init(flushUserData: { await Services.flushUserData(bookmarks: bookmarks, subscriptions: subscriptions, progress: progress) })
+        FeatureProfile.make(
+            dependencies: .init(account: dependencies.account, bookmarks: dependencies.bookmarks, subscriptions: dependencies.subscriptions,
+                                downloads: dependencies.downloads, avatars: dependencies.avatars)
         )
         #endif
     }

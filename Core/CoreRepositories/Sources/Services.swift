@@ -1,4 +1,3 @@
-import Auth
 import CoreDomain
 import Foundation
 import PostgREST
@@ -6,9 +5,9 @@ import UserNotifications
 
 /// Сборка источников данных для приложения.
 public enum Services {
-    /// Закладки, подписки и позиция — пользователя `account`, синхронизируются через `userClient` (D31);
-    /// `userClient` nil — только локально (отладочные моки).
-    @MainActor public static func make(supabaseURL: URL, supabaseKey: String, account: Account, userClient: PostgrestClient?,
+    /// Закладки, подписки и позиция — профиля `account` (D31, D44); закладки и подписки с `cloudSync` копируются
+    /// в iCloud KVS, без него — только на устройстве (отладочные моки). Позиция — всегда только на устройстве.
+    @MainActor public static func make(supabaseURL: URL, supabaseKey: String, account: Account, cloudSync: Bool,
                                        defaults: UserDefaults = .standard)
         -> (matches: MatchesRepository, standings: StandingsRepository, bookmarks: BookmarksStore, reminders: RemindersStore, stations: StationsRepository,
             podcasts: PodcastsRepository, episodes: EpisodesRepository, subscriptions: SubscriptionsStore, progress: ListeningProgressStore) {
@@ -20,13 +19,14 @@ public enum Services {
         return (
             football,
             football,
-            SyncedBookmarksStore(defaults: defaults, account: account, remote: userClient.map(PostgrestUserDataRemote<BookmarkRow>.init)),
+            SyncedBookmarksStore(defaults: defaults, account: account, remote: cloudSync ? cloudRemote("bookmarks") : nil),
             LocalRemindersStore(center: UNUserNotificationCenter.current()),
             SupabaseStationsRepository(client: postgrest),
             podcastsRepository(postgrest),
             feedRepository(),
-            SyncedSubscriptionsStore(defaults: defaults, account: account, remote: userClient.map(PostgrestUserDataRemote<SubscriptionRow>.init)),
-            SyncedListeningProgressStore(defaults: defaults, account: account, remote: userClient.map(PostgrestUserDataRemote<ProgressRow>.init))
+            SyncedSubscriptionsStore(defaults: defaults, account: account,
+                                     remote: cloudSync ? cloudRemote(SyncedSubscriptionsStore.collectionName) : nil),
+            SyncedListeningProgressStore(defaults: defaults, account: account, remote: nil)
         )
     }
 
@@ -76,55 +76,20 @@ public enum Services {
         FeedRepository(directory: caches.appendingPathComponent("feeds"), fetch: FeedRepository.fetch(session: .shared))
     }
 
-    /// Отправить очереди закладок, подписок и позиции — перед выходом (D31). Сбой оставляет очередь, выход её сотрёт.
-    @MainActor public static func flushUserData(bookmarks: BookmarksStore, subscriptions: SubscriptionsStore, progress: ListeningProgressStore) async {
-        await (bookmarks as? SyncedBookmarksStore)?.flush()
-        await (subscriptions as? SyncedSubscriptionsStore)?.flush()
-        await (progress as? SyncedListeningProgressStore)?.flush()
+    /// Коллекции профиля, чья копия лежит в iCloud KVS: удаление профиля стирает их и там (D44).
+    @MainActor private static let cloudCollections = ["bookmarks", SyncedSubscriptionsStore.collectionName]
+
+    @MainActor private static func cloudRemote(_ name: String) -> CloudUserDataRemote<Date> {
+        CloudUserDataRemote(key: CloudUserDataRemote<Date>.key(name), cloud: NSUbiquitousKeyValueStore.default)
     }
 
-    /// Аккаунт и PostgREST для таблиц пользователя (запросы с его токеном, D31). Звать один раз:
-    /// второй `AuthClient` делил бы с первым сессию в Keychain и обновлял её наперегонки.
-    @MainActor public static func makeAccount(supabaseURL: URL, supabaseKey: String)
-        -> (account: Account, userClient: PostgrestClient, avatars: AvatarStore) {
-        let auth = AuthClient(configuration: .init(
-            url: supabaseURL.appendingPathComponent("auth/v1"),
-            headers: ["apikey": supabaseKey],
-            localStorage: KeychainLocalStorage(),
-            logger: nil,
-            // Своё замыкание вместо значения по умолчанию: замыкание из default-аргумента библиотеки
-            // падало при входе EXC_BAD_ACCESS в swift_task_dealloc (D31, грабли).
-            fetch: { try await URLSession.shared.data(for: $0) },
-            // Сохранённая сессия сразу, даже просроченная: без сети остаёмся во входе, обновит библиотека.
-            emitLocalSessionAsInitialSession: true
-        ))
-        let userClient = PostgrestClient(
-            url: supabaseURL.appendingPathComponent("rest/v1"),
-            headers: ["apikey": supabaseKey],
-            logger: nil,
-            fetch: { request in
-                var request = request
-                if let token = try? await auth.session.accessToken {
-                    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-                }
-                return try await URLSession.shared.data(for: request)
-            }
-        )
-        let account = SupabaseAccount(
-            auth: LiveAuthBackend(client: auth),
-            functionsURL: supabaseURL.appendingPathComponent("functions/v1"),
-            apiKey: supabaseKey,
-            fetch: { try await URLSession.shared.data(for: $0) }
-        )
-        // Фото профиля (D43) — с токеном того же `AuthClient`.
-        let avatars = SupabaseAvatarStore(
-            account: account,
-            storageURL: supabaseURL.appendingPathComponent("storage/v1"),
-            apiKey: supabaseKey,
-            cacheDirectory: caches.appendingPathComponent("avatars"),
-            token: { try await auth.session.accessToken },
-            fetch: { try await URLSession.shared.data(for: $0) }
-        )
-        return (account, userClient, avatars)
+    /// Профиль на устройстве и его фото (D44). Звать один раз: ворота, Профиль и хранилища слушают один и тот же аккаунт.
+    @MainActor public static func makeAccount() -> (account: Account, avatars: AvatarStore) {
+        let account = LocalAccount(storage: KeychainProfileStorage(), cloud: NSUbiquitousKeyValueStore.default,
+                                   cloudKeys: cloudCollections.map(CloudUserDataRemote<Date>.key))
+        // Копия фото из Supabase Storage (D43) больше не нужна.
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent("avatars"))
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return (account, LocalAvatarStore(account: account, directory: support.appendingPathComponent("avatars")))
     }
 }

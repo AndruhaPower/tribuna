@@ -22,7 +22,7 @@ extension FakeAccount: AccountRenaming {
     func updateName(_ name: String) async throws {
         calls.append("updateName \(name)")
         if let error = errors["updateName"] { throw error }
-        if case let .signedIn(user) = state { subject.send(.signedIn(UserProfile(id: user.id, name: name, email: user.email))) }
+        if case let .signedIn(user) = state { subject.send(.signedIn(UserProfile(id: user.id, name: name))) }
     }
 }
 
@@ -66,7 +66,7 @@ struct Profile2Tests {
     }
 
     @Test func renameErrorIsShown() async {
-        base.account.errors["updateName"] = .network
+        base.account.errors["updateName"] = .unknown
         let viewModel = base.makeViewModel()
         #expect(await viewModel.didRename("Пётр") != nil)
     }

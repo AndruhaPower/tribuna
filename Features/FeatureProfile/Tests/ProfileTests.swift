@@ -67,7 +67,7 @@ struct ProfileTests {
     let bookmarks = FakeBookmarksStore()
     let subscriptions = FakeSubscriptionsStore()
     let downloads = FakeDownloads()
-    let account = FakeAccount(.signedIn(UserProfile(id: "u", name: "Алексей", email: "a@b.ru")))
+    let account = FakeAccount(.signedIn(UserProfile(id: "u", name: "Алексей")))
     let avatars = FakeAvatarStore()
     let log = Box<[String]>([])
 
@@ -80,20 +80,22 @@ struct ProfileTests {
               settings: settings, competitions: FakeCompetitions(), renaming: account)
     }
 
-    func output(flush: @escaping @MainActor () async -> Void) -> FeatureProfile.Output {
-        .init(flushUserData: flush, requestNotifications: { [notificationsGranted] in notificationsGranted.value }, openSettings: {})
+    var output: FeatureProfile.Output {
+        .init(requestNotifications: { [notificationsGranted] in notificationsGranted.value }, openSettings: {})
     }
     #else
     var dependencies: FeatureProfile.Dependencies {
         .init(account: account, bookmarks: bookmarks, subscriptions: subscriptions, downloads: downloads, avatars: avatars)
     }
-
-    func output(flush: @escaping @MainActor () async -> Void) -> FeatureProfile.Output { .init(flushUserData: flush) }
     #endif
 
     func makeViewModel() -> ProfileViewModel {
         account.log = { [log] in log.value.append($0) }
-        return ProfileViewModel(dependencies: dependencies, output: output { [log] in log.value.append("flush") })
+        #if FEATURE_PROFILE2
+        return ProfileViewModel(dependencies: dependencies, output: output)
+        #else
+        return ProfileViewModel(dependencies: dependencies)
+        #endif
     }
 
     @Test func signedOutShowsMotivationOnly() {
@@ -107,41 +109,19 @@ struct ProfileTests {
         #expect(!viewModel.state.isResolving)
     }
 
-    /// Отправка не слышит отмены и висит — выход всё равно через таймаут.
-    @Test func signOutDoesNotWaitForHangingFlush() async {
-        let hang = Box<CheckedContinuation<Void, Never>?>(nil)
-        let viewModel = ProfileViewModel(
-            dependencies: dependencies,
-            output: output { await withCheckedContinuation { hang.value = $0 } },
-            flushTimeout: 0.05
-        )
-        await viewModel.didConfirmSignOut()
-        #expect(account.calls == ["signOut"])
-        #expect(viewModel.state.account == nil)
-        hang.value?.resume()
-    }
-
     @Test func signedInShowsAccountCard() {
         let viewModel = makeViewModel()
-        #expect(viewModel.state.account == AccountCard(name: "Алексей", email: "a@b.ru", initial: "А"))
-        account.subject.send(.signedIn(UserProfile(id: "u", name: "  ", email: "x@y.ru")))
-        #expect(viewModel.state.account == AccountCard(name: "Болельщик", email: "x@y.ru", initial: "Б"))
-        account.subject.send(.signedIn(UserProfile(id: "u", name: nil, email: "x@y.ru")))
+        #expect(viewModel.state.account == AccountCard(name: "Алексей", initial: "А"))
+        account.subject.send(.signedIn(UserProfile(id: "u", name: "  ")))
+        #expect(viewModel.state.account == AccountCard(name: "Болельщик", initial: "Б"))
+        account.subject.send(.signedIn(UserProfile(id: "u", name: nil)))
         #expect(viewModel.state.account?.name == "Болельщик")
-        account.subject.send(.signedIn(UserProfile(id: "u", name: "ёжик", email: "x@y.ru")))
+        account.subject.send(.signedIn(UserProfile(id: "u", name: "ёжик")))
         #expect(viewModel.state.account?.initial == "Ё")
     }
 
-    @Test func signOutFlushesThenSignsOut() async {
-        #expect(ProfileTexts.signOutConfirm == "Выйти из профиля? Загрузки будут удалены с телефона")
-        let viewModel = makeViewModel()
-        await viewModel.didConfirmSignOut()
-        #expect(log.value == ["flush", "signOut"])
-        #expect(viewModel.state.account == nil)
-    }
-
     @Test func deleteAccountSucceeds() async {
-        #expect(ProfileTexts.deleteConfirm == "Удалить аккаунт? Закладки, подписки и история прослушивания удалятся навсегда")
+        #expect(ProfileTexts.deleteConfirm == "Удалить профиль? Закладки, подписки, загрузки и история прослушивания удалятся — и на других устройствах с вашим iCloud")
         let viewModel = makeViewModel()
         let error = await viewModel.didConfirmDelete()
         #expect(error == nil)
@@ -150,10 +130,10 @@ struct ProfileTests {
     }
 
     @Test func deleteAccountFailureKeepsSignedIn() async {
-        account.errors["deleteAccount"] = .network
+        account.errors["deleteAccount"] = .unknown
         let viewModel = makeViewModel()
         let error = await viewModel.didConfirmDelete()
-        #expect(error == "Нет соединения")
+        #expect(error == "Что-то пошло не так. Попробуйте ещё раз")
         #expect(viewModel.state.account != nil)
         #expect(!viewModel.state.isBusy)
     }

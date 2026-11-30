@@ -143,28 +143,32 @@ final class PodcastViewController: UIViewController {
     }
 
     private func makeLayout() -> UICollectionViewCompositionalLayout {
-        UICollectionViewCompositionalLayout { [weak self] index, _ in
+        UICollectionViewCompositionalLayout { [weak self] index, environment in
             guard let section = self?.dataSource.sectionIdentifier(for: index) else { return nil }
-            let inset: CGFloat = 20
-            switch section {
-            case .header:
-                let result = PodcastsViewController.list(.estimated(PodcastHeaderCell.estimatedHeight))
-                result.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: inset, bottom: 0, trailing: inset)
-                return result
-            case .episodes:
-                let result = PodcastsViewController.list(.estimated(ListRowCell.estimatedHeight))
-                result.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)
-                result.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
-                    layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(40)),
-                    elementKind: UICollectionView.elementKindSectionHeader,
-                    alignment: .top
-                )]
-                return result
-            case .status:
-                let result = PodcastsViewController.list(.absolute(StatusCell.height))
-                result.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)
-                return result
-            }
+            return Self.layoutSection(section).inColumn(environment)
+        }
+    }
+
+    private static func layoutSection(_ section: Section) -> NSCollectionLayoutSection {
+        let inset: CGFloat = 20
+        switch section {
+        case .header:
+            let result = PodcastsViewController.list(.estimated(PodcastHeaderCell.estimatedHeight))
+            result.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: inset, bottom: 0, trailing: inset)
+            return result
+        case .episodes:
+            let result = PodcastsViewController.list(.estimated(ListRowCell.estimatedHeight))
+            result.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)
+            result.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
+                layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(40)),
+                elementKind: UICollectionView.elementKindSectionHeader,
+                alignment: .top
+            )]
+            return result
+        case .status:
+            let result = PodcastsViewController.list(.absolute(StatusCell.height))
+            result.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)
+            return result
         }
     }
 }

@@ -35,8 +35,8 @@ struct AppDependencies {
     static let profileSettings = ProfileSettingsStore.make()
     #endif
 
-    /// Единственный аккаунт и PostgREST таблиц пользователя (D31): по той же причине, что и загрузки, — не в `Services.make`.
-    static let account = Services.makeAccount(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey)
+    /// Единственный профиль и его фото (D44): по той же причине, что и загрузки, — не в `Services.make`.
+    static let account = Services.makeAccount()
 
     init() {
         #if DEBUG
@@ -72,23 +72,21 @@ struct AppDependencies {
                              onProgressCheckpoint: { [progress] in (progress as? SyncedListeningProgressStore)?.flushProgress() })
     }
 
-    /// Источники с настоящим аккаунтом: закладки, подписки и позиция — его, с синхронизацией (D31).
+    /// Источники с настоящим профилем: закладки и подписки — его, с копией в iCloud KVS (D44).
     private static func services() -> (matches: MatchesRepository, standings: StandingsRepository, bookmarks: BookmarksStore, reminders: RemindersStore,
                                        stations: StationsRepository, podcasts: PodcastsRepository, episodes: EpisodesRepository,
                                        subscriptions: SubscriptionsStore, progress: ListeningProgressStore) {
-        Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: account.account, userClient: account.userClient)
+        Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: account.account, cloudSync: true)
     }
 }
 
 #if DEBUG
-/// Фейковый аккаунт: для моков вёрстки — «вошедший» `mock` (закладки, подписки и позиция только локально, `userClient: nil`);
-/// для `-ProfileMock` — переключаемый вход и выход. Код из письма — «123456»; почта с «taken» занята, с «new» не подтверждена;
-/// пароль «wrongpass» — неверный; почта с «offline» — нет сети (в т.ч. при удалении аккаунта).
+/// Фейковый профиль: для моков вёрстки — «вошедший» `mock` (закладки, подписки и позиция только локально, без iCloud);
+/// для `-ProfileMock` — создание и удаление профиля. Имя «offline» — ошибка сохранения (в т.ч. при удалении).
 @MainActor
 final class MockAccount: Account {
-    static let user = UserProfile(id: "mock", name: "Алексей", email: "alexey@example.com")
+    static let user = UserProfile(id: "mock", name: "Алексей")
     private let subject: CurrentValueSubject<AccountState, Never>
-    private var pendingName: String?
 
     init(state: AccountState = .signedIn(MockAccount.user)) { subject = CurrentValueSubject(state) }
 
@@ -97,41 +95,19 @@ final class MockAccount: Account {
     var userID: String? { if case let .signedIn(user) = state { user.id } else { nil } }
 
     private func pause() async { try? await Task.sleep(nanoseconds: 400_000_000) }
-    private func signIn(_ email: String, name: String?) { subject.send(.signedIn(UserProfile(id: "mock", name: name, email: email))) }
 
-    func signUp(name: String, email: String, password: String) async throws {
+    func createProfile(name: String) async throws {
         await pause()
-        if email.contains("offline") { throw AccountError.network }
-        if email.contains("taken") { throw AccountError.emailTaken }
-        pendingName = name
+        if name.contains("offline") { throw AccountError.unknown }
+        subject.send(.signedIn(UserProfile(id: "mock", name: name.isEmpty ? nil : name)))
     }
-    func confirmSignUp(email: String, code: String) async throws {
+    func signInWithApple(appleUserID: String, name: String?) async throws {
         await pause()
-        guard code == "123456" else { throw AccountError.invalidCode }
-        signIn(email, name: pendingName)
+        subject.send(.signedIn(UserProfile(id: appleUserID, name: name ?? "Алексей")))
     }
-    func resendSignUpCode(email: String) async throws { await pause() }
-    func signIn(email: String, password: String) async throws {
-        await pause()
-        if email.contains("offline") { throw AccountError.network }
-        if password == "wrongpass" { throw AccountError.invalidCredentials }
-        if email.contains("new") { throw AccountError.emailNotConfirmed }
-        signIn(email, name: "Алексей")
-    }
-    func signInWithApple(idToken: String, nonce: String, name: String?) async throws {
-        await pause()
-        signIn("apple@privaterelay.appleid.com", name: name ?? "Алексей")
-    }
-    func requestPasswordReset(email: String) async throws { await pause() }
-    func resetPassword(email: String, code: String, newPassword: String) async throws {
-        await pause()
-        guard code == "123456" else { throw AccountError.invalidCode }
-        signIn(email, name: "Алексей")
-    }
-    func signOut() async { subject.send(.signedOut) }
     func deleteAccount() async throws {
         await pause()
-        if case let .signedIn(user) = state, user.email.contains("offline") { throw AccountError.network }
+        if case let .signedIn(user) = state, user.name?.contains("offline") == true { throw AccountError.unknown }
         subject.send(.signedOut)
     }
 }
@@ -182,7 +158,7 @@ extension AppDependencies {
         ]
         // Закладки — в отдельном наборе UserDefaults, чтобы не трогать настоящие.
         let defaults = UserDefaults(suiteName: "TodayMockData") ?? .standard
-        let services = Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: MockAccount(), userClient: nil, defaults: defaults)
+        let services = Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: MockAccount(), cloudSync: false, defaults: defaults)
         if !services.bookmarks.bookmarks.contains(liverpool) { services.bookmarks.toggle(liverpool) }
         return (MockMatchesRepository(matches: matches), MockStandingsRepository(), services.bookmarks, services.reminders, services.stations)
     }
@@ -313,7 +289,7 @@ extension AppDependencies {
         guard arguments.contains("-PodcastsMockData") else { return nil }
         let defaults = UserDefaults(suiteName: "PodcastsMockData") ?? .standard
         defaults.removePersistentDomain(forName: "PodcastsMockData")
-        let services = Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: MockAccount(), userClient: nil, defaults: defaults)
+        let services = Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: MockAccount(), cloudSync: false, defaults: defaults)
         // Обложки нет — плитки и строки остаются плашками `surfaceRaised`, как в макете.
         func podcast(_ id: String, _ title: String, _ author: String, _ order: Int) -> Podcast {
             Podcast(id: id, title: title, author: author, feedURL: URL(string: "https://example.com/\(id).xml")!,
@@ -383,7 +359,7 @@ extension AppDependencies {
     private static func realFeedsMock()
         -> (PodcastsRepository, EpisodesRepository, SubscriptionsStore, ListeningProgressStore, AudioPlayer, EpisodeDownloads) {
         let defaults = UserDefaults(suiteName: "PodcastsRealFeeds") ?? .standard
-        let services = Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: MockAccount(), userClient: nil, defaults: defaults)
+        let services = Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: MockAccount(), cloudSync: false, defaults: defaults)
         return (MockPodcastsRepository(podcasts: realCatalog), services.episodes, services.subscriptions, services.progress,
                 RadioPlayer(progress: services.progress, localFile: { backgroundDownloads.localFile(for: $0) }), backgroundDownloads)
     }
@@ -405,7 +381,7 @@ extension AppDependencies {
         defaults.removePersistentDomain(forName: "ProfileMock")
         let signedIn = ProcessInfo.processInfo.arguments.contains("-ProfileMockSignedIn")
         let account = MockAccount(state: signedIn ? .signedIn(MockAccount.user) : .signedOut)
-        let services = Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: account, userClient: nil, defaults: defaults)
+        let services = Services.make(supabaseURL: AppConfig.supabaseURL, supabaseKey: AppConfig.supabaseKey, account: account, cloudSync: false, defaults: defaults)
         var items: [DownloadedEpisode] = []
         if signedIn {
             for id in 1...4 { services.bookmarks.toggle(MatchID(rawValue: "football:mock-\(id)")) }

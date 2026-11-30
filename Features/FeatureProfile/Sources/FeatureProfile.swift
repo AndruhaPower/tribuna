@@ -39,33 +39,30 @@ public enum FeatureProfile {
         #endif
     }
 
+    #if FEATURE_PROFILE2
     public struct Output {
-        /// Отправить неотправленные закладки, подписки и позицию — перед выходом (D31).
-        let flushUserData: @MainActor () async -> Void
-        #if FEATURE_PROFILE2
         /// Системный запрос уведомлений; false — запрещены (тогда переключатель возвращается и предлагаем Настройки).
         let requestNotifications: @MainActor () async -> Bool
         let openSettings: @MainActor () -> Void
 
-        public init(flushUserData: @escaping @MainActor () async -> Void, requestNotifications: @escaping @MainActor () async -> Bool,
-                    openSettings: @escaping @MainActor () -> Void) {
-            self.flushUserData = flushUserData
+        public init(requestNotifications: @escaping @MainActor () async -> Bool, openSettings: @escaping @MainActor () -> Void) {
             self.requestNotifications = requestNotifications
             self.openSettings = openSettings
         }
-        #else
-        public init(flushUserData: @escaping @MainActor () async -> Void) {
-            self.flushUserData = flushUserData
-        }
-        #endif
     }
 
-    /// Корень вкладки «Профиль» (D21): без входа — мотивация; со входом — аккаунт, счётчики, загрузки, «Удалить аккаунт».
+    /// Корень вкладки «Профиль» (D21, D44): без профиля — мотивация; с профилем — карточка, счётчики, загрузки, «Удалить профиль».
     public static func make(dependencies: Dependencies, output: Output) -> UIViewController {
         ProfileViewController(viewModel: ProfileViewModel(dependencies: dependencies, output: output), account: dependencies.account)
     }
+    #else
+    /// Корень вкладки «Профиль» (D21, D44): без профиля — мотивация; с профилем — карточка, счётчики, загрузки, «Удалить профиль».
+    public static func make(dependencies: Dependencies) -> UIViewController {
+        ProfileViewController(viewModel: ProfileViewModel(dependencies: dependencies), account: dependencies.account)
+    }
+    #endif
 
-    /// Лист входа (`.pageSheet`, навигация внутри). `completion(true)` — вошёл, `false` — закрыли.
+    /// Лист профиля (`.pageSheet`, навигация внутри). `completion(true)` — профиль создан, `false` — закрыли.
     /// Это лист входа (ворота не открывают второй поверх первого).
     public static func isSignIn(_ controller: UIViewController) -> Bool { controller is SignInCoordinator }
 

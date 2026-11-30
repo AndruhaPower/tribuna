@@ -11,8 +11,14 @@ enum RadioFormatter {
         }
     }
 
-    static func chips(selected: StationGenre) -> [RadioState.Chip] {
-        StationGenre.allCases.map { .init(id: $0, title: title($0), isSelected: $0 == selected) }
+    /// Жанры, у которых есть станции в «Подборке редакции» (D44): пустых вкладок не показываем.
+    static func genres(_ stations: [Station]) -> [StationGenre] {
+        StationGenre.allCases.filter { genre in stations.contains { $0.featuredOrder != nil && $0.genres.contains(genre) } }
+    }
+
+    /// Одна вкладка не выбор — ряд скрыт.
+    static func chips(_ genres: [StationGenre], selected: StationGenre) -> [RadioState.Chip] {
+        genres.count < 2 ? [] : genres.map { .init(id: $0, title: title($0), isSelected: $0 == selected) }
     }
 
     /// Без поиска — «Подборка редакции» жанра по `featuredOrder`; с поиском — все совпадения по названию или жанру, жанр не учитывается.

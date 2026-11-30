@@ -2,17 +2,7 @@ import Combine
 import CoreDomain
 import Foundation
 
-struct BookmarkRow: UserRow {
-    static let table = "bookmarks"
-    static let keyColumn = "match_id"
-    let userID: String
-    let key: String
-    let item: Date
-
-    enum CodingKeys: String, CodingKey { case userID = "user_id", key = "match_id", item = "created_at" }
-}
-
-/// Закладки пользователя (D31): `MatchID.rawValue` → дата добавления, синхронизируются с таблицей `bookmarks`.
+/// Закладки пользователя (D31): `MatchID.rawValue` → дата добавления, копия в iCloud KVS (D44).
 @MainActor
 final class SyncedBookmarksStore: BookmarksStore {
     let collection: SyncedCollection<Date>

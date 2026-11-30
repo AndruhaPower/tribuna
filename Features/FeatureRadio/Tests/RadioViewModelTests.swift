@@ -35,12 +35,24 @@ struct RadioViewModelTests {
         return nil
     }
 
-    @Test func sportChipSelectedByDefault() {
-        let viewModel = makeViewModel(FakeStationsRepository())
-        #expect(viewModel.state.chips.map(\.title) == ["Спорт", "Футбол", "Хоккей", "Новости"])
-        #expect(viewModel.state.chips.filter(\.isSelected).map(\.id) == [.sport])
+    @Test func chipsOnlyForGenresWithFeaturedStations() async {
+        let viewModel = makeViewModel(FakeStationsRepository([golos, hockey, news, vesti]))
+        // До загрузки вкладок нет — не мигают пустые.
+        #expect(viewModel.state.chips.isEmpty)
         #expect(viewModel.state.content == .loading)
         #expect(viewModel.state.nowPlaying == nil)
+        await appear(viewModel)
+        #expect(viewModel.state.chips.map(\.title) == ["Спорт", "Футбол", "Хоккей", "Новости"])
+        #expect(viewModel.state.chips.filter(\.isSelected).map(\.id) == [.sport])
+    }
+
+    /// Как в каталоге сейчас (D34): только новостные станции — сразу «Новости», ряд вкладок скрыт.
+    @Test func onlyNewsSelectsNewsAndHidesChips() async {
+        let other = station("mayak", "Маяк", genres: [.news], featured: 2)
+        let viewModel = makeViewModel(FakeStationsRepository([vesti, other, stadion]))
+        await appear(viewModel)
+        #expect(viewModel.state.chips.isEmpty)
+        #expect(rows(viewModel)?.map(\.id) == ["mayak", "vesti"])
     }
 
     @Test func featuredOfSelectedGenreInEditorialOrder() async throws {
@@ -114,8 +126,9 @@ struct RadioViewModelTests {
         viewModel.didChangeQuery("джаз")
         #expect(viewModel.state.content == .empty(message: "Ничего не нашлось"))
         viewModel.didChangeQuery("")
+        // Жанра без станций нет среди вкладок; если его всё же выбрать — первый непустой.
         viewModel.didSelectGenre(.news)
-        #expect(viewModel.state.content == .empty(message: "Ничего не нашлось"))
+        #expect(rows(viewModel)?.map(\.id) == ["golos"])
     }
 
     @Test func loadErrorThenRetry() async {

@@ -2,17 +2,7 @@ import Combine
 import CoreDomain
 import Foundation
 
-struct SubscriptionRow: UserRow {
-    static let table = "podcast_subscriptions"
-    static let keyColumn = "podcast_id"
-    let userID: String
-    let key: String
-    let item: Date
-
-    enum CodingKeys: String, CodingKey { case userID = "user_id", key = "podcast_id", item = "subscribed_at" }
-}
-
-/// Подписки пользователя (D31): id подкаста → дата подписки, синхронизируются с таблицей `podcast_subscriptions`.
+/// Подписки пользователя (D31): id подкаста → дата подписки, копия в iCloud KVS (D44).
 @MainActor
 final class SyncedSubscriptionsStore: SubscriptionsStore {
     static let collectionName = "podcasts.subscriptions"
