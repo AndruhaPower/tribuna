@@ -23,8 +23,8 @@ let mindboxGroup = "group.cloud.Mindbox.\(bundleId)"
 // Включить: вписать сюда или TUIST_MINDBOX_ENDPOINT=<endpoint> ./generate. Лицензия SDK — только при договоре с Mindbox.
 let mindboxEndpoint = Environment.mindboxEndpoint.getString(default: "")
 let mindbox = !mindboxEndpoint.isEmpty
-// Вход через Apple (D38): true — entitlement и кнопки «Продолжить с Apple». До включения: провайдер Apple в Supabase
-// (Client ID = bundle id) и отзыв токена Apple при удалении аккаунта (D33). false — кнопок нет.
+// Вход через Apple (D38): true — entitlement и кнопки «Продолжить с Apple». Id Apple → локальный профиль (D44),
+// сервер не нужен. false — кнопок нет.
 let signInWithApple = false
 
 let features = ["Today", "Match", "Radio", "Podcasts", "Player", "Profile"].map { "Feature\($0)" }
@@ -180,9 +180,8 @@ if mindbox {
     appInfo["NSUserTrackingUsageDescription"] = "Так мы точнее подберём матчи, эфиры и подкасты под ваши интересы"
 }
 var appEntitlements: [String: Plist.Value] = [
-    // Первая группа — прежняя группа приложения: сессия Supabase в Keychain остаётся на месте.
-    // Вторая — общая с будущими расширениями (пуши Mindbox).
-    "keychain-access-groups": ["$(AppIdentifierPrefix)$(CFBundleIdentifier)", "$(AppIdentifierPrefix)com.tribuna.app.shared"],
+    // Группа приложения: в ней профиль (D44). Первая в списке — группа по умолчанию для записи, её не двигаем.
+    "keychain-access-groups": ["$(AppIdentifierPrefix)$(CFBundleIdentifier)"],
     // iCloud KVS: «Только по Wi-Fi» на всех iPhone с тем же Apple ID (D38), в 1.2 — «Турниры в ленте».
     "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)$(CFBundleIdentifier)",
 ]
@@ -190,6 +189,8 @@ if mindbox {
     // Xcode при выгрузке в App Store сам ставит production.
     appEntitlements["aps-environment"] = "development"
     appEntitlements["com.apple.security.application-groups"] = [.string(mindboxGroup)]
+    // Общая Keychain-группа с расширением пушей (D35) — только вместе с ним, без Mindbox у неё нет сценария (п. 3 приёмки).
+    appEntitlements["keychain-access-groups"] = ["$(AppIdentifierPrefix)$(CFBundleIdentifier)", "$(AppIdentifierPrefix)com.tribuna.app.shared"]
 }
 if signInWithApple { appEntitlements["com.apple.developer.applesignin"] = ["Default"] }
 let appDependencies: [TargetDependency] = [.target(name: "CoreUI"), .target(name: "CoreDomain"), .target(name: "CoreRepositories"), .target(name: "CorePlayback")]
@@ -237,7 +238,8 @@ let app: Target = .target(
         ],
     ]) { $1 }),
     sources: ["Tribuna/Sources/**"],
-    resources: ["Tribuna/Resources/**"],
+    // Settings.bundle — «Настройки → Tribuna → Лицензии» (D47), пересобирается ./licenses; папкой, чтобы не разложился на файлы.
+    resources: ["Tribuna/Resources/**", .folderReference(path: "Tribuna/Settings.bundle")],
     entitlements: isStoreBuild ? .dictionary(appEntitlements) : nil,
     dependencies: appDependencies,
     settings: isStoreBuild ? storeSettings : settings

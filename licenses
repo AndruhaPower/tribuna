@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Пересобирает Tribuna/Settings.bundle: «Настройки → Tribuna → Лицензии» (п. 11 приёмки, D47).
+
+Запуск после смены зависимостей: ./generate && ./licenses
+Тексты — из LICENSE/NOTICE пакетов в Tuist/.build/checkouts и файлов лицензий в Tribuna/Resources.
+PACKAGES — только то, что линкуется в приложение (PostgREST и его зависимости, SnapKit; без Auth и Mindbox).
+"""
+import os
+import plistlib
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+CHECKOUTS = os.path.join(ROOT, "Tuist", ".build", "checkouts")
+BUNDLE = os.path.join(ROOT, "Tribuna", "Settings.bundle")
+
+PACKAGES = [  # (название в Настройках, папка checkout)
+    ("SnapKit", "SnapKit"),
+    ("supabase-swift", "supabase-swift"),
+    ("swift-http-types", "swift-http-types"),
+    ("swift-concurrency-extras", "swift-concurrency-extras"),
+    ("swift-clocks", "swift-clocks"),
+    ("xctest-dynamic-overlay", "xctest-dynamic-overlay"),
+]
+RESOURCES = [  # шрифт и иконки — их лицензии уже лежат в бандле приложения
+    ("Шрифт Unbounded", "Fonts/Unbounded-OFL.txt"),
+    ("Иконки Lucide", "Lucide-LICENSE.txt"),
+]
+
+
+def read_first(folder, names):
+    for name in names:
+        path = os.path.join(folder, name)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                return f.read().strip()
+    return None
+
+
+def main():
+    groups = []
+    for title, folder in PACKAGES:
+        path = os.path.join(CHECKOUTS, folder)
+        text = read_first(path, ["LICENSE", "LICENSE.txt", "LICENSE.md"])
+        assert text, f"нет LICENSE у {folder} — сначала ./generate"
+        notice = read_first(path, ["NOTICE.txt", "NOTICE"])  # Apache-2.0 требует сохранить NOTICE
+        groups.append((title, text + ("\n\n" + notice if notice else "")))
+    for title, name in RESOURCES:
+        text = read_first(os.path.join(ROOT, "Tribuna", "Resources"), [name])
+        assert text, f"нет {name}"
+        groups.append((title, text))
+
+    os.makedirs(BUNDLE, exist_ok=True)
+    root = {"StringsTable": "Root", "PreferenceSpecifiers": [
+        {"Type": "PSChildPaneSpecifier", "Title": "Лицензии", "File": "Acknowledgements"},
+    ]}
+    acknowledgements = {"StringsTable": "Acknowledgements", "PreferenceSpecifiers": [
+        {"Type": "PSGroupSpecifier", "Title": title, "FooterText": text} for title, text in groups
+    ]}
+    for name, value in [("Root.plist", root), ("Acknowledgements.plist", acknowledgements)]:
+        with open(os.path.join(BUNDLE, name), "wb") as f:
+            plistlib.dump(value, f)
+    print(f"Settings.bundle: {len(groups)} лицензий")
+
+
+if __name__ == "__main__":
+    main()

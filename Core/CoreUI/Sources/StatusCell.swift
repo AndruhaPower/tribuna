@@ -1,7 +1,7 @@
 import SnapKit
 import UIKit
 
-/// Загрузка, пустое состояние или ошибка с «Повторить» (или другой кнопкой — например, «Войти»).
+/// Загрузка, пустое состояние или ошибка с «Повторить» (или другой кнопкой — например, «Создать профиль»).
 public final class StatusCell: UICollectionViewCell {
     public static let height: CGFloat = 200
 

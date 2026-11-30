@@ -271,7 +271,7 @@ final class PodcastsViewModel {
     private func render() {
         if !isSignedIn, state.segment != .catalog {
             state.badge = nil
-            state.content = .signIn(title: state.segment == .downloads ? "Войдите, чтобы скачивать" : "Войдите, чтобы подписываться")
+            state.content = .signIn(title: state.segment == .downloads ? "Создайте профиль, чтобы скачивать" : "Создайте профиль, чтобы подписываться")
             return
         }
         if state.segment == .downloads {

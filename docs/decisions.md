@@ -281,10 +281,10 @@ xcodebuild test -workspace Tribuna.xcworkspace -scheme CoreRepositories -destina
 
 ### D37. Исправления по приёмке (ACCEPTANCE.md от 2026-11-26) — 2026-11-26
 По прогону скилла camouflage-app-acceptance.
-- **okko-tennis удалён, а не выключен** (уточнение D36): DELETE в `20261125150000_catalog_cleanup.sql`,
+- **Лишний подкаст удалён, а не выключен** (уточнение D36): DELETE в `20261125150000_catalog_cleanup.sql`,
   строка убрана из seed `20261120100000_podcasts.sql` и из update artwork в `20261125103433_store_review.sql` —
-  выключенная запись с автором «Okko Tennis» всё равно оставалась в БД и репо (чек-лист п. 10).
-  После `db push` применить cleanup к `tribuna_db`.
+  выключенная запись всё равно оставалась в БД и репо (чек-лист п. 10). Применено к `tribuna_db`;
+  с D47 миграция пустая — на чистой базе seed запись не создаёт.
 - **`supabase/README.md`**: разворачивание бэкенда с нуля (link → db push → functions deploy → секреты
   `FOOTBALL_DATA_KEY`/`SYNC_SECRET` + Vault `project_url`/`sync_secret` → Auth) — закрывает п. 9 приёмки.
 - **README синхронизирован**: убраны НХЛ и Radio Browser (источники — D34), возможности iOS приведены
@@ -348,6 +348,21 @@ xcodebuild test -workspace Tribuna.xcworkspace -scheme CoreRepositories -destina
 - **Ориентации**: iPhone — только портрет (макеты), iPad — все четыре (`UISupportedInterfaceOrientations~ipad`), что требует App Store для многозадачности iPad.
 - **Тексты** профиля — «на этом устройстве» вместо «на этом iPhone».
 - Проверено на симуляторе iPad Pro 13: все вкладки, карточка матча, подкаст, мини-плеер, плеер, поворот; iPhone без изменений. Не проверены Split View / Slide Over и iPad mini в альбомной.
+
+### D46. Материалы App Review под локальный профиль — 2026-11-30
+По прогону скилла camouflage-app-acceptance (п. 12): материалы описывали профиль по почте, отменённый в D44.
+- **`docs/app-review.md`** переписан: аккаунта и входа нет — «Sign-in required» в App Store Connect снимаем, демо-доступ не нужен; закладки, напоминания, подписки и загрузки просят локальный профиль (имя необязательно). В заметке ревьюеру — шаг «Где посмотреть рядом» (запрос геопозиции) и «Удалить профиль». App Privacy — «Data Not Collected».
+- **Скриншоты iPad 13″** — в блокерах: приложение универсальное (D45).
+- **«Подкасты»**: «Войдите, чтобы…» / «Войти» → «Создайте профиль, чтобы…» / «Создать профиль» — входа нет, а ревьюер читает «no sign-in».
+- **Осталось вручную**: заполнить и опубликовать политику конфиденциальности, снять скриншоты. Остальные замечания приёмки (сторонний бренд в истории git, письма радиостанций, лицензии, `feature/profile-v2` против D44) — отдельно.
+
+### D47. Исправления по приёмке 2026-11-30 — 2026-11-30
+По прогону скилла camouflage-app-acceptance, по просьбе пользователя «правим всё что можно».
+- **Сторонний бренд (п. 10)**: название убрано из D37 и из `20261125150000_catalog_cleanup.sql`. Запись в `tribuna_db` уже удалена (проверено: 0 строк), seed её не создаёт — миграция стала пустой (`select 1`), версия оставлена, чтобы история миграций совпадала с базой. **История** (решение пользователя): старые коммиты не переписываем — в общий репозиторий заливаем одним squash-коммитом снимка `main` (без истории и без `ACCEPTANCE.md`). Ветки фич 1.1/1.2 — так же, своим squash поверх.
+- **Keychain (п. 3)**: `com.tribuna.app.shared` — только при `mindbox`, вместе с расширением пушей. Группа приложения остаётся первой — группой записи по умолчанию, профиль (D44) на месте.
+- **Лицензии (п. 11)**: `Tribuna/Settings.bundle` — «Настройки → Tribuna → Лицензии»: пакеты, которые линкуются (SnapKit, supabase-swift, swift-http-types с NOTICE, swift-concurrency-extras, swift-clocks, xctest-dynamic-overlay), шрифт Unbounded, иконки Lucide. Генератор — `./licenses` (из `Tuist/.build/checkouts`); после смены зависимостей — `./generate && ./licenses`. В `Project.swift` бандл подключён `.folderReference`, иначе глоб `Resources/**` разложил бы его на файлы. swift-crypto и swift-asn1 нужны только Auth — в сборку не входят.
+- **1.2 (п. 2)**: `main` влит в `feature/profile-v2` (merge, без rebase — ветка уже на `origin`). Смена имени — `LocalAccount.updateName` под флагом; у `FeatureProfile.Output` под флагом остались уведомления и «Настройки». Ветка локально впереди `origin`, не запушена.
+- **Мелочи**: README под D44, удалён неиспользуемый `PlaceholderViewController`, два лишних `nonisolated(unsafe)` в `ProfilePhoto`.
 
 ## Грабли
 

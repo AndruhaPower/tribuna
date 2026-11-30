@@ -89,15 +89,14 @@ final class PhotoSource: NSObject, PHPickerViewControllerDelegate, UIImagePicker
             guard let provider, provider.canLoadObject(ofClass: UIImage.self) else { return }
             provider.loadObject(ofClass: UIImage.self) { object, _ in
                 guard let image = object as? UIImage else { return }
-                nonisolated(unsafe) let picked = image
-                Task { @MainActor [weak self] in self?.onImage(picked) }
+                Task { @MainActor [weak self] in self?.onImage(image) }
             }
         }
     }
 
     nonisolated func imagePickerController(_ picker: UIImagePickerController,
                                            didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-        nonisolated(unsafe) let image = (info[.editedImage] ?? info[.originalImage]) as? UIImage
+        let image = (info[.editedImage] ?? info[.originalImage]) as? UIImage
         Task { @MainActor in
             picker.dismiss(animated: true)
             if let image { onImage(image) }
