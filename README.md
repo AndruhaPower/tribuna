@@ -33,7 +33,7 @@ iPhone и iPad (на iPad — колонкой по центру, D45). Возм
 | [football-data.org](https://www.football-data.org) | Матчи, счёт, таблицы: 12 турниров, включая АПЛ и ЛЧ | Бесплатный ключ, ~10 запросов/мин |
 | Радиопотоки (8 российских станций, каталог в Supabase) | Прямые https-потоки | Открытые потоки вещателей |
 | RSS-ленты подкастов (podster.fm, mave.digital) | Русские подкасты, выпуски, mp3, обложки из самих лент | Без ключа |
-| Supabase (`tribuna_db`) | Каталоги матчей/станций/подкастов, профили, закладки, подписки, позиция | Свой бэкенд |
+| Supabase (`tribuna_db`) | Каталоги матчей, станций и подкастов; данных пользователей нет (D44) | Свой бэкенд |
 
 Ограничения: футбольный счёт приходит с задержкой, названия команд переводим сами.
 
@@ -56,12 +56,13 @@ open Tribuna.xcworkspace
 Tribuna/                Приложение: AppDelegate, SceneDelegate, таб-бар
 Features/Feature<Имя>/  Модуль на каждую фичу
 Core/CoreDomain/        Модели и протоколы (без зависимостей)
-Core/CoreRepositories/  Реализации: Supabase (PostgREST), закладки; зависит только приложение
+Core/CoreRepositories/  Реализации: Supabase (PostgREST), профиль, закладки, iCloud; зависит только приложение
 Core/CoreUI/            Общий UI (в т.ч. StatusCell — загрузка/пусто/ошибка)
-supabase/               Бэкенд: миграции и Edge Functions (sync-football, delete-account) — см. supabase/README.md
+supabase/               Бэкенд: миграции и Edge Function sync-football — см. supabase/README.md
 Project.swift           Манифест Tuist (все модули)
 Tuist/Package.swift     Внешние зависимости (SnapKit, supabase-swift; Mindbox — до договора, D36)
 generate                Генерация проекта
+licenses                Пересборка «Настройки → Tribuna → Лицензии» (D47)
 docs/decisions.md       Журнал решений и грабли — читать перед работой
 docs/design/            Макеты MVP (PNG, @2x)
 TRIBUNA.pdf             Концепт MVP
