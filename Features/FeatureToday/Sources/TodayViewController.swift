@@ -193,6 +193,10 @@ final class TodayViewController: UIViewController {
             content.textProperties.font = Typography.text(13)
             content.textProperties.color = Palette.textSecondary
             content.textProperties.alignment = .center
+            // Узкое окно (iPhone-приложение на iPad, SE) обрезало подпись — а она нужна целиком.
+            content.textProperties.numberOfLines = 1
+            content.textProperties.adjustsFontSizeToFitWidth = true
+            content.textProperties.minimumScaleFactor = 0.7
             cell.contentConfiguration = content
             cell.backgroundConfiguration = .clear()
         }

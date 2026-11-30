@@ -53,6 +53,8 @@ final class MatchViewController: UIViewController {
     private let emblemView = EmblemView()
     private var emblemURL: URL?
     private let shareButton = MatchViewController.roundButton(icon: "share", label: "Поделиться")
+    /// «Где посмотреть рядом» (D44): спорт-бары по геопозиции.
+    private let nearbyButton = MatchViewController.roundButton(symbol: "mappin.and.ellipse", label: "Где посмотреть рядом")
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private lazy var dataSource = makeDataSource()
     private var cancellables = Set<AnyCancellable>()
@@ -81,6 +83,7 @@ final class MatchViewController: UIViewController {
         let backButton = Self.roundButton(icon: "chevron-left", label: "Назад")
         backButton.addAction(UIAction { [weak self] _ in self?.navigationController?.popViewController(animated: true) }, for: .touchUpInside)
         shareButton.addAction(UIAction { [weak self] _ in self?.share() }, for: .touchUpInside)
+        nearbyButton.addAction(UIAction { [weak self] _ in self?.showNearby() }, for: .touchUpInside)
         let titleFont = Typography.text(14)
         titleLabel.font = titleFont
         titleLabel.textColor = Palette.textSecondary
@@ -93,7 +96,7 @@ final class MatchViewController: UIViewController {
         let titleStack = UIStackView(arrangedSubviews: [emblemView, titleLabel])
         titleStack.alignment = .center
         titleStack.spacing = 6
-        [backButton, titleStack, shareButton].forEach(header.addSubview)
+        [backButton, titleStack, nearbyButton, shareButton].forEach(header.addSubview)
         header.snp.makeConstraints {
             $0.top.equalTo(view.safeAreaLayoutGuide)
             $0.leading.trailing.equalToSuperview()
@@ -107,11 +110,15 @@ final class MatchViewController: UIViewController {
             $0.trailing.equalToSuperview().inset(12)
             $0.centerY.equalToSuperview()
         }
+        nearbyButton.snp.makeConstraints {
+            $0.trailing.equalTo(shareButton.snp.leading).offset(-8)
+            $0.centerY.equalToSuperview()
+        }
         titleStack.snp.makeConstraints {
             $0.centerX.equalToSuperview().priority(.high)
             $0.centerY.equalToSuperview()
             $0.leading.greaterThanOrEqualTo(backButton.snp.trailing).offset(8)
-            $0.trailing.lessThanOrEqualTo(shareButton.snp.leading).offset(-8)
+            $0.trailing.lessThanOrEqualTo(nearbyButton.snp.leading).offset(-8)
         }
         collectionView.snp.makeConstraints {
             $0.top.equalTo(header.snp.bottom)
@@ -157,6 +164,14 @@ final class MatchViewController: UIViewController {
         let controller = UIActivityViewController(activityItems: [text], applicationActivities: nil)
         controller.popoverPresentationController?.sourceView = shareButton
         present(controller, animated: true)
+    }
+
+    private func showNearby() {
+        guard presentedViewController == nil else { return }
+        let navigation = UINavigationController(rootViewController: NearbyViewController(viewModel: NearbyViewModel(),
+                                                                                          openSettings: output.openSettings))
+        navigation.sheetPresentationController?.detents = [.medium(), .large()]
+        present(navigation, animated: true)
     }
 
     private func remind() {
@@ -212,6 +227,7 @@ final class MatchViewController: UIViewController {
             emblemView.setImage(url: emblemURL)
         }
         shareButton.isEnabled = new.card != nil
+        nearbyButton.isEnabled = new.card != nil
 
         let old = payload
         payload = new
@@ -303,9 +319,11 @@ final class MatchViewController: UIViewController {
     }
 
     /// Круглая кнопка шапки 44 pt на подложке карточек.
-    private static func roundButton(icon: String, label: String) -> UIButton {
+    private static func roundButton(icon: String? = nil, symbol: String? = nil, label: String) -> UIButton {
         let button = UIButton(type: .system)
-        button.setImage(UIImage(named: icon, in: .module, compatibleWith: nil), for: .normal)
+        let image = icon.flatMap { UIImage(named: $0, in: .module, compatibleWith: nil) }
+            ?? symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)) }
+        button.setImage(image, for: .normal)
         button.tintColor = Palette.textPrimary
         button.backgroundColor = Palette.surface
         button.layer.cornerRadius = 22

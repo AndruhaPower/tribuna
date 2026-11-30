@@ -1,8 +1,9 @@
 # Бэкенд Tribuna (Supabase)
 
 Бэкенд приложения: PostgreSQL с миграциями, pg_cron → Edge Function `sync-football`
-(синхронизация football-data.org раз в минуту), Edge Function `delete-account`
-(удаление аккаунта, App Review 5.1.1), Auth (email + Sign in with Apple — на паузе, D35).
+(синхронизация football-data.org раз в минуту) и каталоги радио и подкастов.
+Данных пользователей здесь нет: профиль хранится только на устройстве (D44), Auth не используется
+и регистрация выключена.
 
 Проект: `tribuna_db`, ref `wgwsdhyrazjzqwvnhgzk`. В том же аккаунте Supabase есть чужие
 проекты (`swap-dev`, `trading-bot`) — их не трогаем.
@@ -10,9 +11,9 @@
 ## Структура
 
 ```
-config.toml    конфиг проекта (Auth, email-шаблоны через env)
+config.toml    конфиг проекта (Auth выключен: enable_signup = false, D44)
 migrations/    миграции БД (применяются `supabase db push` по порядку имён)
-functions/     edge-функции: sync-football, delete-account (Deno, тесты — *_test.ts)
+functions/     edge-функция sync-football (Deno, тесты — *_test.ts)
 snippets/      вспомогательные SQL-сниппеты
 ```
 
@@ -26,7 +27,6 @@ supabase login
 supabase link --project-ref wgwsdhyrazjzqwvnhgzk
 supabase db push                                  # миграции
 supabase functions deploy sync-football
-supabase functions deploy delete-account
 ```
 
 ## Секреты
@@ -44,16 +44,11 @@ supabase functions deploy delete-account
 `20261119120100_football_cron.sql`): `project_url` (https://wgwsdhyrazjzqwvnhgzk.supabase.co)
 и `sync_secret` (то же значение, что `SYNC_SECRET`) — pg_cron вызывает функцию по HTTP.
 
-**Auth / OAuth** (через env-подстановку в `config.toml`, в git секреты не коммитим):
-`SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` — секрет Sign in with Apple, понадобится после снятия
-паузы (D35).
-
 ## Auth
 
-- Email + пароль, подтверждение почты включено; шаблоны писем — по
-  `docs/supabase-email-templates.md`.
-- Провайдер Apple: Dashboard → Authentication → Providers → Apple, Client ID = `com.tribuna.app`
-  — включается после добавления entitlement (D33/D35, сейчас на паузе).
+Не используется (D44). Регистрация выключена в `config.toml`; в Dashboard → Authentication →
+Sign In / Providers должны быть выключены «Allow new users to sign up» и провайдер Email —
+иначе по публичному ключу можно создать пользователя, и мы снова храним персональные данные.
 
 ## Проверка
 

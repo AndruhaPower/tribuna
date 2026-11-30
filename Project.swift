@@ -50,7 +50,7 @@ let coreDomain = module("CoreDomain", path: "Core/CoreDomain", dependencies: [])
 let coreRepositories = module(
     "CoreRepositories",
     path: "Core/CoreRepositories",
-    dependencies: [.target(name: "CoreDomain"), .external(name: "PostgREST"), .external(name: "Auth")]
+    dependencies: [.target(name: "CoreDomain"), .external(name: "PostgREST")]
 )
 
 let corePlayback = module("CorePlayback", path: "Core/CorePlayback", dependencies: [.target(name: "CoreDomain")])
@@ -217,6 +217,9 @@ let app: Target = .target(
         "TribunaSignInWithApple": .boolean(signInWithApple),
         // Фото профиля (D43). Галерея — системное окно выбора, ему разрешение не нужно, поэтому NSPhotoLibraryUsageDescription нет.
         "NSCameraUsageDescription": "Чтобы сделать фото для вашего профиля",
+        // «Где посмотреть рядом» в карточке матча (D44): только при использовании и приблизительно — для поиска баров хватает.
+        "NSLocationWhenInUseUsageDescription": "Чтобы показать спорт-бары рядом, где можно посмотреть матч",
+        "NSLocationDefaultAccuracyReduced": true,
         // Макеты только портретные.
         "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
         "UIApplicationSceneManifest": [

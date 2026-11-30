@@ -73,26 +73,6 @@ final class FormField: UITextField {
     override func textRect(forBounds bounds: CGRect) -> CGRect { super.textRect(forBounds: bounds).inset(by: inset) }
     override func editingRect(forBounds bounds: CGRect) -> CGRect { super.editingRect(forBounds: bounds).inset(by: inset) }
     override func rightViewRect(forBounds bounds: CGRect) -> CGRect { super.rightViewRect(forBounds: bounds).offsetBy(dx: -8, dy: 0) }
-
-    /// Пароль с кнопкой «показать/скрыть».
-    func makeSecure() {
-        isSecureTextEntry = true
-        let toggle = UIButton(type: .system)
-        toggle.tintColor = Palette.textSecondary
-        toggle.frame = CGRect(x: 0, y: 0, width: 44, height: 44)
-        let update = { [weak self, weak toggle] in
-            guard let self, let toggle else { return }
-            toggle.setImage(UIImage(systemName: isSecureTextEntry ? "eye" : "eye.slash"), for: .normal)
-            toggle.accessibilityLabel = isSecureTextEntry ? "Показать пароль" : "Скрыть пароль"
-        }
-        toggle.addAction(UIAction { [weak self] _ in
-            self?.isSecureTextEntry.toggle()
-            update()
-        }, for: .touchUpInside)
-        update()
-        rightView = toggle
-        rightViewMode = .always
-    }
 }
 
 /// Три пункта пользы с галочкой — в листе и в Профиле без входа.

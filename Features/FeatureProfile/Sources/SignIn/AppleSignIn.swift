@@ -1,13 +1,12 @@
 import AuthenticationServices
 import CoreDomain
-import CryptoKit
 import SnapKit
 import UIKit
 
-/// Ответ Apple для входа в Supabase: токен, исходный nonce (в запрос Apple уходит его SHA-256), имя — только при первом входе.
+/// Ответ Apple для профиля на устройстве (D44): стабильный id пользователя Apple, имя — только при первом входе.
+/// Токен на сервер не уходит — сервера нет.
 struct AppleCredential: Equatable {
-    let idToken: String
-    let nonce: String
+    let userID: String
     let name: String?
 }
 
@@ -22,10 +21,9 @@ final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
     private init(anchor: UIWindow) { self.anchor = anchor }
 
     static func authorize(from window: UIWindow) async throws -> AppleCredential? {
-        let nonce = randomNonce()
         let request = ASAuthorizationAppleIDProvider().createRequest()
-        request.requestedScopes = [.fullName, .email]
-        request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+        // Почту не просим: профиль хранит только имя.
+        request.requestedScopes = [.fullName]
         let flow = AppleSignIn(anchor: window)
         let authorization: ASAuthorization
         do {
@@ -45,17 +43,10 @@ final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
             flow.controller = nil
             throw AccountError.appleUnavailable
         }
-        guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-              let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) })
+        guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential
         else { throw AccountError.appleUnavailable }
         let name = credential.fullName.map { PersonNameComponentsFormatter().string(from: $0) }
-        return AppleCredential(idToken: token, nonce: nonce, name: name?.isEmpty == false ? name : nil)
-    }
-
-    private static func randomNonce() -> String {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        precondition(SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess)
-        return bytes.map { String(format: "%02x", $0) }.joined()
+        return AppleCredential(userID: credential.user, name: name?.isEmpty == false ? name : nil)
     }
 
     nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {

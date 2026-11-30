@@ -2,29 +2,27 @@ import Combine
 import CoreDomain
 import Foundation
 
-/// Карточка аккаунта: «Алексей», почта, буква в кружке. Без имени — «Болельщик», «Б».
+/// Карточка профиля: «Алексей», где хранится, буква в кружке. Без имени — «Болельщик», «Б».
 struct AccountCard: Equatable {
+    static let storage = "Хранится на этом iPhone"
+
     let name: String
-    let email: String
     let initial: String
 
-    init(name: String, email: String, initial: String) {
+    init(name: String, initial: String) {
         self.name = name
-        self.email = email
         self.initial = initial
     }
 
     init(_ user: UserProfile) {
         let trimmed = user.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         name = trimmed.isEmpty ? "Болельщик" : trimmed
-        email = user.email
         initial = name.prefix(1).uppercased()
     }
 }
 
 enum ProfileTexts {
-    static let signOutConfirm = "Выйти из профиля? Загрузки будут удалены с телефона"
-    static let deleteConfirm = "Удалить аккаунт? Закладки, подписки и история прослушивания удалятся навсегда"
+    static let deleteConfirm = "Удалить профиль? Закладки, подписки, загрузки и история прослушивания удалятся — и на других iPhone с вашим iCloud"
 }
 
 /// Готовое к показу состояние Профиля.
@@ -33,7 +31,7 @@ struct ProfileState: Equatable {
     var account: AccountCard?
     /// Сессия ещё читается (`unknown`): ни мотивации, ни карточки аккаунта — без мигания при запуске.
     var isResolving = false
-    /// Идёт выход или удаление — кнопки аккаунта неактивны.
+    /// Идёт удаление или сохранение фото — кнопки профиля неактивны.
     var isBusy = false
     /// Плитки-счётчики: «4», «3».
     let bookmarks: String
@@ -85,9 +83,6 @@ final class ProfileViewModel {
     @Published private(set) var state: ProfileState
 
     private let dependencies: FeatureProfile.Dependencies
-    private let output: FeatureProfile.Output
-    /// Сколько ждать отправки перед выходом.
-    private let flushTimeout: TimeInterval
     private var isBusy = false
     private var subscriptions: Set<AnyCancellable> = []
     /// Свободное место спрашиваем у системы не на каждый тик прогресса: при запуске, возврате из фона,
@@ -95,10 +90,8 @@ final class ProfileViewModel {
     private var available: Int64?
     private var availableForBytes: Int64
 
-    init(dependencies: FeatureProfile.Dependencies, output: FeatureProfile.Output, flushTimeout: TimeInterval = 3) {
+    init(dependencies: FeatureProfile.Dependencies) {
         self.dependencies = dependencies
-        self.output = output
-        self.flushTimeout = flushTimeout
         available = dependencies.downloads.availableCapacity()
         availableForBytes = dependencies.downloads.usage().bytes
         state = ProfileFormatter.state(bookmarks: dependencies.bookmarks.bookmarks.count,
@@ -148,33 +141,7 @@ final class ProfileViewModel {
         refresh(reloadCapacity: true)
     }
 
-    /// «Выйти» подтверждено: сначала отправить неотправленное (не дольше 3 с — выход важнее, D31), затем выйти.
-    func didConfirmSignOut() async {
-        setBusy(true)
-        let flush = Task { await output.flushUserData() }
-        let timeout = flushTimeout
-        // Гонка: кто первый — отправка или таймер. Отправка, не слышащая отмены, выход не держит.
-        let gate = Gate()
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            gate.continuation = continuation
-            Task { await flush.value; gate.open() }
-            Task { try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000)); gate.open() }
-        }
-        flush.cancel()
-        await dependencies.account.signOut()
-        setBusy(false)
-    }
-
-    /// Продолжение, которое возобновляется один раз — первым из гонки.
-    @MainActor private final class Gate {
-        var continuation: CheckedContinuation<Void, Never>?
-        func open() {
-            continuation?.resume()
-            continuation = nil
-        }
-    }
-
-    /// «Удалить аккаунт» подтверждено. Ошибка — текст для показа, остаёмся во входе.
+    /// «Удалить профиль» подтверждено. Ошибка — текст для показа, профиль остаётся.
     func didConfirmDelete() async -> String? {
         setBusy(true)
         defer { setBusy(false) }

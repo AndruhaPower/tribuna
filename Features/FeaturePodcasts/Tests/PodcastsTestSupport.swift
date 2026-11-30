@@ -167,7 +167,7 @@ func download(_ episode: Episode, _ podcast: Podcast, _ state: DownloadState, ag
     DownloadedEpisode(episode: episode, podcast: podcast, addedAt: testNow.addingTimeInterval(-ago), state: state, artworkFile: artwork)
 }
 
-let testUser = UserProfile(id: "user", name: nil, email: "user@example.com")
+let testUser = UserProfile(id: "user", name: nil)
 
 /// Аккаунт для ворот (D31): только состояние; операции входа фичам не нужны.
 @MainActor
@@ -180,13 +180,8 @@ final class FakeAccount: Account {
     var statePublisher: AnyPublisher<AccountState, Never> { subject.eraseToAnyPublisher() }
     var userID: String? { if case let .signedIn(user) = state { user.id } else { nil } }
 
-    func signUp(name: String, email: String, password: String) async throws {}
-    func confirmSignUp(email: String, code: String) async throws {}
-    func resendSignUpCode(email: String) async throws {}
-    func signIn(email: String, password: String) async throws {}
-    func signInWithApple(idToken: String, nonce: String, name: String?) async throws {}
-    func requestPasswordReset(email: String) async throws {}
-    func resetPassword(email: String, code: String, newPassword: String) async throws {}
+    func createProfile(name: String) async throws {}
+    func signInWithApple(appleUserID: String, name: String?) async throws {}
     func signOut() async {}
     func deleteAccount() async throws {}
 }
