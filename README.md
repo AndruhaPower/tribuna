@@ -2,6 +2,17 @@
 
 Спорт, который слушают. iOS-приложение, в котором болельщик следит за счётом своих команд и тут же слушает спортивное радио и подкасты, не переключаясь между сервисами.
 
+## Скриншоты
+
+Реальные экраны релизной сборки (симулятор, 2026-11-30) — они же для App Store Connect, см. [docs/app-review.md](docs/app-review.md).
+
+| Сегодня | Матч | Эфир | Подкасты | Плеер |
+|---|---|---|---|---|
+| <img src="docs/screenshots/iphone/1-today.png" width="160"> | <img src="docs/screenshots/iphone/2-match.png" width="160"> | <img src="docs/screenshots/iphone/3-radio.png" width="160"> | <img src="docs/screenshots/iphone/4-podcasts.png" width="160"> | <img src="docs/screenshots/iphone/5-player.png" width="160"> |
+| <img src="docs/screenshots/ipad/1-today.png" width="160"> | <img src="docs/screenshots/ipad/2-match.png" width="160"> | <img src="docs/screenshots/ipad/3-radio.png" width="160"> | <img src="docs/screenshots/ipad/4-podcasts.png" width="160"> | <img src="docs/screenshots/ipad/5-player.png" width="160"> |
+
+Первая строка — iPhone 6,9″ (1320×2868), вторая — iPad 13″ (2064×2752). Переснять: `./generate`, сборка Release на симуляторе, `xcrun simctl status_bar <id> override --time 9:41 --batteryState charged --batteryLevel 100`, затем `xcrun simctl io <id> screenshot docs/screenshots/<устройство>/<n>-<экран>.png`.
+
 ## Установка
 
 Нужны Xcode 26 и [mise](https://mise.jdx.dev) (`brew install mise`). Tuist ставится сам, версия закреплена в `mise.toml`. `.xcodeproj` и `.xcworkspace` генерируются и в git не хранятся.
@@ -124,6 +135,7 @@ generate                Генерация проекта
 licenses                Пересборка «Настройки → Tribuna → Лицензии» (D47)
 docs/decisions.md       Журнал решений и грабли — читать перед работой
 docs/design/            Макеты MVP (PNG, @2x)
+docs/screenshots/       Скриншоты для App Store: iphone/ (6,9″), ipad/ (13″)
 TRIBUNA.pdf             Концепт MVP
 tribuna_api_check.py    Проверка бесплатных API
 tribuna_api_report/     Результат проверки от 18.11.2026
