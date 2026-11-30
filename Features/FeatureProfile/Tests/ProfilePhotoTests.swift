@@ -38,7 +38,7 @@ struct ProfilePhotoTests {
     @Test func uploadErrorIsShownAndPhotoStays() async {
         let viewModel = base.makeViewModel()
         _ = await viewModel.didPickPhoto(Data([1]))
-        base.avatars.error = .network
+        base.avatars.error = .unknown
         #expect(await viewModel.didPickPhoto(Data([2])) != nil)
         #expect(viewModel.state.avatar == Data([1]))
         #expect(!viewModel.state.isBusy)

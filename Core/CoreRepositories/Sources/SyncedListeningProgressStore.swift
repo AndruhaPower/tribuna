@@ -13,38 +13,7 @@ struct ProgressRecord: SyncItem {
     func supersedes(_ server: ProgressRecord) -> Bool { updatedAt >= server.updatedAt }
 }
 
-/// Строка `listening_progress`: колонки значения лежат рядом с `user_id` и `episode_id`.
-struct ProgressRow: UserRow {
-    static let table = "listening_progress"
-    static let keyColumn = "episode_id"
-    let userID: String
-    let key: String
-    let item: ProgressRecord
-
-    enum CodingKeys: String, CodingKey { case userID = "user_id", key = "episode_id" }
-
-    init(userID: String, key: String, item: ProgressRecord) {
-        self.userID = userID
-        self.key = key
-        self.item = item
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        userID = try container.decode(String.self, forKey: .userID)
-        key = try container.decode(String.self, forKey: .key)
-        item = try ProgressRecord(from: decoder)
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(userID, forKey: .userID)
-        try container.encode(key, forKey: .key)
-        try item.encode(to: encoder)
-    }
-}
-
-/// Позиция и «прослушано» пользователя (D27, D31): локально — каждый вызов, на сервер — не чаще раза в 60 с
+/// Позиция и «прослушано» пользователя (D27, D31): только на устройстве (D44, `remote` nil). Схема отправки — не чаще раза в 60 с
 /// и сразу по `flushProgress()` (пауза, смена выпуска, стоп, уход в фон) и `markFinished`.
 @MainActor
 public final class SyncedListeningProgressStore: ListeningProgressStore {

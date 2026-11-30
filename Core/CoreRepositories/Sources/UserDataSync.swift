@@ -1,7 +1,6 @@
 import Combine
 import CoreDomain
 import Foundation
-import PostgREST
 import UIKit
 
 /// Значение строки таблицы пользователя (без `user_id` и ключа).
@@ -16,7 +15,7 @@ extension SyncItem {
 
 extension Date: SyncItem {}
 
-/// Таблица пользователя на сервере: ключ → значение. Запросы идемпотентны — повтор безопасен.
+/// Хранилище копии пользователя вне устройства: ключ → значение. Запросы идемпотентны — повтор безопасен.
 protocol UserDataRemote<Item>: Sendable {
     associatedtype Item: SyncItem
     func fetch(userID: String) async throws -> [String: Item]
@@ -24,36 +23,44 @@ protocol UserDataRemote<Item>: Sendable {
     func delete(_ keys: [String], userID: String) async throws
 }
 
-/// Строка таблицы PostgREST: `user_id`, ключ и значение.
-protocol UserRow: Codable, Sendable {
-    associatedtype Item: SyncItem
-    static var table: String { get }
-    static var keyColumn: String { get }
-    init(userID: String, key: String, item: Item)
-    var key: String { get }
-    var item: Item { get }
-}
+/// Копия в iCloud KVS (D44): между iPhone с одним Apple ID, без нашего сервера. Профиль на каждом iPhone свой,
+/// поэтому `userID` не учитываем — коллекция одна на Apple ID. Удаление профиля стирает ключ (`LocalAccount`).
+/// shortcut: всё значение — один JSON в одном ключе (лимит KVS 1 МБ на ключ); хватает на тысячи закладок и подписок.
+@MainActor
+final class CloudUserDataRemote<Item: SyncItem>: UserDataRemote {
+    let key: String
+    private let cloud: CloudSettings
 
-struct PostgrestUserDataRemote<Row: UserRow>: UserDataRemote {
-    let client: PostgrestClient
-
-    func fetch(userID: String) async throws -> [String: Row.Item] {
-        let rows: [Row] = try await client.from(Row.table).select().eq("user_id", value: userID).execute().value
-        return Dictionary(rows.map { ($0.key, $0.item) }, uniquingKeysWith: { first, _ in first })
+    init(key: String, cloud: CloudSettings) {
+        self.key = key
+        self.cloud = cloud
     }
 
-    func upsert(_ items: [String: Row.Item], userID: String) async throws {
-        let rows = items.map { Row(userID: userID, key: $0.key, item: $0.value) }
-        try await client.from(Row.table).upsert(rows, onConflict: "user_id,\(Row.keyColumn)", returning: .minimal).execute()
+    nonisolated static func key(_ name: String) -> String { "user.\(name)" }
+
+    func fetch(userID: String) async throws -> [String: Item] { stored }
+
+    func upsert(_ items: [String: Item], userID: String) async throws {
+        store(stored.merging(items) { _, new in new })
     }
 
     func delete(_ keys: [String], userID: String) async throws {
-        try await client.from(Row.table).delete(returning: .minimal).eq("user_id", value: userID).in(Row.keyColumn, values: keys).execute()
+        var value = stored
+        keys.forEach { value[$0] = nil }
+        store(value)
+    }
+
+    private var stored: [String: Item] {
+        (cloud.object(forKey: key) as? Data).flatMap { try? JSONDecoder().decode([String: Item].self, from: $0) } ?? [:]
+    }
+
+    private func store(_ value: [String: Item]) {
+        cloud.set(value.isEmpty ? nil : try? JSONEncoder().encode(value), forKey: key)
     }
 }
 
-/// Коллекция пользователя: локальная копия + очередь отправки в UserDefaults (ключи с `userID`), сервер (D31).
-/// Без входа — пусто, запись игнорируется. Вход — загрузка с сервера поверх неотправленной очереди. Выход — копия и очередь стёрты.
+/// Коллекция пользователя: локальная копия + очередь отправки в UserDefaults (ключи с `userID`), копия в iCloud KVS (D31, D44).
+/// Без профиля — пусто, запись игнорируется. Профиль — загрузка из iCloud поверх неотправленной очереди. Удаление профиля — копия и очередь стёрты.
 @MainActor
 final class SyncedCollection<Item: SyncItem> {
     static var refreshInterval: TimeInterval { 5 * 60 }
@@ -78,7 +85,7 @@ final class SyncedCollection<Item: SyncItem> {
     private var running: [UUID: Task<Void, Never>] = [:]
     private var subscriptions: Set<AnyCancellable> = []
 
-    /// `remote` nil — только локально (отладочные моки).
+    /// `remote` nil — только на устройстве (позиция прослушивания, отладочные моки).
     init(name: String, defaults: UserDefaults, account: Account, remote: (any UserDataRemote<Item>)?,
          notifications: NotificationCenter, now: @escaping () -> Date) {
         self.name = name

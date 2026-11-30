@@ -12,18 +12,14 @@ final class FakeAccount: Account {
     var state: AccountState { subject.value }
     var statePublisher: AnyPublisher<AccountState, Never> { subject.removeDuplicates().eraseToAnyPublisher() }
     var userID: String? { if case let .signedIn(user) = state { user.id } else { nil } }
-    func signUp(name: String, email: String, password: String) async throws {}
-    func confirmSignUp(email: String, code: String) async throws {}
-    func resendSignUpCode(email: String) async throws {}
-    func signIn(email: String, password: String) async throws {}
-    func signInWithApple(idToken: String, nonce: String, name: String?) async throws {}
-    func requestPasswordReset(email: String) async throws {}
-    func resetPassword(email: String, code: String, newPassword: String) async throws {}
+    func createProfile(name: String) async throws {}
+    func signInWithApple(appleUserID: String, name: String?) async throws {}
+    /// Удаление профиля для тестов: просто `signedOut`.
     func signOut() async { subject.send(.signedOut) }
     func deleteAccount() async throws {}
 }
 
-func user(_ id: String) -> AccountState { .signedIn(UserProfile(id: id, name: nil, email: "\(id)@example.com")) }
+func user(_ id: String) -> AccountState { .signedIn(UserProfile(id: id, name: nil)) }
 
 /// Сервер в памяти: строки по пользователям, счётчики запросов.
 actor FakeRemote<Item: SyncItem>: UserDataRemote {
@@ -387,17 +383,5 @@ struct SyncedStoresTests {
         defaults.set("u1", forKey: "podcasts.progress.user")
         defaults.set(Data("мусор".utf8), forKey: "podcasts.progress.u1.v1")
         #expect(progress(FakeAccount(user("u1"))).progress.isEmpty)
-    }
-
-    @Test func progressRowEncodesFlatColumns() throws {
-        let row = ProgressRow(userID: "u1", key: "p1:g1", item: ProgressRecord(position: 12.5, isFinished: true, updatedAt: Date(timeIntervalSince1970: 0)))
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        let object = try #require(JSONSerialization.jsonObject(with: encoder.encode(row)) as? [String: Any])
-        #expect(Set(object.keys) == ["user_id", "episode_id", "position", "is_finished", "updated_at"])
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let decoded = try decoder.decode(ProgressRow.self, from: encoder.encode(row))
-        #expect(decoded.key == "p1:g1" && decoded.item == row.item)
     }
 }

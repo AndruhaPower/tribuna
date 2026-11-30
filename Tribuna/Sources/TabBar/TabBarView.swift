@@ -42,7 +42,7 @@ final class TabBarView: UIView {
         addSubview(stack)
         stack.snp.makeConstraints {
             $0.top.equalToSuperview()
-            $0.leading.trailing.equalToSuperview().inset(12)
+            Layout.column($0, in: self, inset: 12)
             $0.height.equalTo(Self.contentHeight)
             $0.bottom.equalTo(safeAreaLayoutGuide)
         }

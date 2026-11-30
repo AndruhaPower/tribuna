@@ -50,7 +50,7 @@ let coreDomain = module("CoreDomain", path: "Core/CoreDomain", dependencies: [])
 let coreRepositories = module(
     "CoreRepositories",
     path: "Core/CoreRepositories",
-    dependencies: [.target(name: "CoreDomain"), .external(name: "PostgREST"), .external(name: "Auth")]
+    dependencies: [.target(name: "CoreDomain"), .external(name: "PostgREST")]
 )
 
 let corePlayback = module("CorePlayback", path: "Core/CorePlayback", dependencies: [.target(name: "CoreDomain")])
@@ -198,7 +198,7 @@ let appDependencies: [TargetDependency] = [.target(name: "CoreUI"), .target(name
 
 let app: Target = .target(
     name: "Tribuna",
-    destinations: [.iPhone],
+    destinations: [.iPhone, .iPad],
     product: .app,
     bundleId: bundleId,
     deploymentTargets: deployment,
@@ -217,8 +217,15 @@ let app: Target = .target(
         "TribunaSignInWithApple": .boolean(signInWithApple),
         // Фото профиля (D43). Галерея — системное окно выбора, ему разрешение не нужно, поэтому NSPhotoLibraryUsageDescription нет.
         "NSCameraUsageDescription": "Чтобы сделать фото для вашего профиля",
-        // Макеты только портретные.
+        // «Где посмотреть рядом» в карточке матча (D44): только при использовании и приблизительно — для поиска баров хватает.
+        "NSLocationWhenInUseUsageDescription": "Чтобы показать спорт-бары рядом, где можно посмотреть матч",
+        "NSLocationDefaultAccuracyReduced": true,
+        // iPhone — только портрет (макеты); iPad — все ориентации, вёрстка колонкой (D45).
         "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
+        "UISupportedInterfaceOrientations~ipad": [
+            "UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown",
+            "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
+        ],
         "UIApplicationSceneManifest": [
             "UIApplicationSupportsMultipleScenes": false,
             "UISceneConfigurations": [
@@ -239,7 +246,7 @@ let app: Target = .target(
 /// Расширение пушей Mindbox: картинки и кнопки в уведомлении, отметка доставки (D36).
 let notificationService: Target = .target(
     name: "TribunaNotificationService",
-    destinations: [.iPhone],
+    destinations: [.iPhone, .iPad],
     product: .appExtension,
     bundleId: "\(bundleId).NotificationService",
     deploymentTargets: deployment,

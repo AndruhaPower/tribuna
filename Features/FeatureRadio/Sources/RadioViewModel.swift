@@ -25,7 +25,7 @@ final class RadioViewModel {
         self.player = player
         self.onOpenPlayer = onOpenPlayer
         playback = player.state
-        state = RadioState(chips: RadioFormatter.chips(selected: .sport), nowPlaying: RadioFormatter.nowPlaying(player.state), content: .loading)
+        state = RadioState(chips: [], nowPlaying: RadioFormatter.nowPlaying(player.state), content: .loading)
         playerSubscription = player.statePublisher.sink { [weak self] playback in
             MainActor.assumeIsolated { self?.playerChanged(playback) }
         }
@@ -50,7 +50,6 @@ final class RadioViewModel {
 
     func didSelectGenre(_ genre: StationGenre) {
         self.genre = genre
-        state.chips = RadioFormatter.chips(selected: genre)
         render()
     }
 
@@ -112,6 +111,10 @@ final class RadioViewModel {
 
     private func render() {
         guard isLoaded else { return }
+        let genres = RadioFormatter.genres(stations)
+        // Выбранный жанр опустел (или ещё «Спорт» по умолчанию без спортивных станций) — первый непустой.
+        if !genres.contains(genre), let first = genres.first { genre = first }
+        state.chips = RadioFormatter.chips(genres, selected: genre)
         state.content = RadioFormatter.content(stations: stations, genre: genre, query: state.query, playback: playback)
     }
 }

@@ -196,9 +196,9 @@ final class RadioViewController: UIViewController {
     }
 
     private func makeLayout() -> UICollectionViewCompositionalLayout {
-        UICollectionViewCompositionalLayout { [weak self] index, _ in
+        UICollectionViewCompositionalLayout { [weak self] index, environment in
             guard let section = self?.dataSource.sectionIdentifier(for: index) else { return nil }
-            return Self.layoutSection(section)
+            return Self.layoutSection(section).inColumn(environment)
         }
     }
 
